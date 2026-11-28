@@ -8,7 +8,7 @@
 2. Giải nén source ZIP và mở thư mục dự án.
 3. Chạy `flutter pub get` rồi `flutter run` trên Android.
 
-Hoặc cài APK release để dùng thử: chép `cam-nang-cham-vo-yeu-release.apk` sang điện thoại Android, mở tệp, cho phép cài ứng dụng từ nguồn này nếu Android hỏi, rồi chọn **Cài đặt**. Bản phát hành thử dùng upload key được lưu riêng, không nằm trong source ZIP.
+Hoặc cài APK release để dùng thử: chép `app-release.apk` sang điện thoại Android, mở tệp, cho phép cài ứng dụng từ nguồn này nếu Android hỏi, rồi chọn **Cài đặt**. Bản phát hành thử dùng upload key được lưu riêng, không nằm trong source ZIP.
 
 ## Chức năng đã làm
 
@@ -57,7 +57,7 @@ APK được tạo ở `build/app/outputs/flutter-apk/`.
 
 ## Cập nhật Android qua GitHub Releases
 
-Ứng dụng có mục **Hồ sơ → Cập nhật ứng dụng**. Bản phát hành kiểm tra GitHub Releases công khai, tải `cam-nang-cham-vo-yeu.apk`, rồi mở trình cài đặt Android. Người dùng phải cho phép cài ứng dụng từ nguồn này và xác nhận cài đặt; Android không cho ứng dụng tự cài âm thầm. Dữ liệu ứng dụng được giữ lại khi APK mới dùng cùng package ID và cùng khóa ký.
+Ứng dụng có mục **Hồ sơ → Cập nhật ứng dụng**. Bản phát hành kiểm tra GitHub Releases công khai, tải `app-release.apk`, rồi mở trình cài đặt Android. Người dùng phải cho phép cài ứng dụng từ nguồn này và xác nhận cài đặt; Android không cho ứng dụng tự cài âm thầm. Dữ liệu ứng dụng được giữ lại khi APK mới dùng cùng package ID và cùng khóa ký.
 
 ### Thiết lập một lần
 
