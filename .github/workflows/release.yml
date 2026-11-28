@@ -72,11 +72,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ inputs.release_tag }}
         run: |
-          cp build/app/outputs/flutter-apk/app-release.apk cam-nang-cham-vo-yeu.apk
+          cp build/app/outputs/flutter-apk/app-release.apk app-release.apk
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
-            gh release upload "$RELEASE_TAG" cam-nang-cham-vo-yeu.apk --clobber
+            gh release upload "$RELEASE_TAG" app-release.apk --clobber
           else
-            gh release create "$RELEASE_TAG" cam-nang-cham-vo-yeu.apk \
+            gh release create "$RELEASE_TAG" app-release.apk \
               --title "Cẩm nang chăm vợ yêu $RELEASE_TAG" \
               --generate-notes
           fi
