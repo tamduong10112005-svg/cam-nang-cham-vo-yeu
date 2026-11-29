@@ -116,3 +116,6 @@ Bạn được phép sử dụng, nghiên cứu, thử nghiệm, chỉnh sửa v
 - SPDX-License-Identifier: `PolyForm-Noncommercial-1.0.0`
 
 Các thư viện, framework, tài nguyên và thành phần của bên thứ ba vẫn tuân theo giấy phép riêng của chúng; giấy phép của dự án này không thay thế giấy phép của các thành phần đó.
+
+- Danh mục dependency và thông báo bên thứ ba: [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
+- Quy định đóng góp: [CONTRIBUTING.md](CONTRIBUTING.md).
