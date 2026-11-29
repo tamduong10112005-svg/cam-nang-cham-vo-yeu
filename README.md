@@ -103,3 +103,16 @@ flutter build web --release --base-href /cam-nang-cham-vo-yeu/app/ --dart-define
 - Không đưa `android/upload-keystore.jks`, `android/key.properties`, mật khẩu hoặc APK/AAB vào Git.
 - Mọi bản cập nhật APK cần dùng cùng khóa ký và cùng application ID như bản đã cài để Android cho phép cập nhật đè và giữ dữ liệu.
 - Android yêu cầu người dùng xác nhận cài bản APK tải ngoài; ứng dụng không thể tự cài âm thầm.
+
+
+## Giấy phép
+
+Dự án này được cấp phép theo **PolyForm Noncommercial License 1.0.0**.
+
+Bạn được phép sử dụng, nghiên cứu, thử nghiệm, chỉnh sửa và phân phối phần mềm cho các mục đích phi thương mại theo các điều kiện của giấy phép. Không được sử dụng phần mềm cho mục đích thương mại nếu chưa có sự cho phép riêng bằng văn bản từ chủ sở hữu bản quyền.
+
+- Toàn văn giấy phép: [PolyForm Noncommercial License 1.0.0](https://polyformproject.org/licenses/noncommercial/1.0.0/)
+- Chủ sở hữu bản quyền: Dương Thành Tâm.
+- SPDX-License-Identifier: `PolyForm-Noncommercial-1.0.0`
+
+Các thư viện, framework, tài nguyên và thành phần của bên thứ ba vẫn tuân theo giấy phép riêng của chúng; giấy phép của dự án này không thay thế giấy phép của các thành phần đó.
