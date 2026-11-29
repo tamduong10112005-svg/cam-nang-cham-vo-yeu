@@ -5,7 +5,7 @@ import '../../shared/widgets.dart';
 class HomePage extends StatelessWidget {
   const HomePage({super.key, required this.store, required this.onOpen});
   final LocalStore store;
-  final ValueChanged<int> onOpen;
+  final ValueChanged<String> onOpen;
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
         animation: store,
@@ -52,13 +52,12 @@ class HomePage extends StatelessWidget {
                                 color: Colors.brown.shade400, fontSize: 14)),
                         const SizedBox(height: 3),
                         Text(
-                            store.nickname.isEmpty
-                                ? 'Hôm nay yêu nàng nhé'
-                                : 'Hôm nay bên ${store.nickname} nhé',
-                            style: const TextStyle(
+                            store.homeGreeting
+                                .replaceAll('{name}', store.nickname),
+                            style: TextStyle(
                                 fontSize: 22,
                                 fontWeight: FontWeight.w800,
-                                color: Color(0xFF342630)))
+                                color: Theme.of(context).colorScheme.onSurface))
                       ])),
                   const CircleAvatar(
                       backgroundColor: Color(0xFFF5DCE5),
@@ -81,8 +80,8 @@ class HomePage extends StatelessWidget {
                               style: TextStyle(
                                   color: Colors.white.withValues(alpha: .8))),
                           const SizedBox(height: 4),
-                          const Text('Lắng nghe nàng bằng cả sự chú tâm.',
-                              style: TextStyle(
+                          Text(store.dailyMessage,
+                              style: const TextStyle(
                                   color: Colors.white,
                                   fontWeight: FontWeight.w700,
                                   fontSize: 18)),
@@ -99,7 +98,7 @@ class HomePage extends StatelessWidget {
                       icon: Icons.event_available,
                       title: 'Gợi ý chăm sóc theo mùa',
                       detail: 'Những việc nhỏ để nàng thoải mái hơn',
-                      onTap: () => onOpen(3)),
+                      onTap: () => onOpen('season')),
                   const Divider(height: 22),
                   _TodayRow(
                       icon: Icons.water_drop_outlined,
@@ -109,7 +108,7 @@ class HomePage extends StatelessWidget {
                           : until <= 0
                               ? 'Dự kiến hôm nay · tham khảo'
                               : 'Còn khoảng $until ngày · dự đoán tham khảo',
-                      onTap: () => onOpen(2)),
+                      onTap: () => onOpen('cycle')),
                   const Divider(height: 22),
                   _TodayRow(
                       icon: Icons.check_circle_outline,
@@ -117,7 +116,7 @@ class HomePage extends StatelessWidget {
                       detail: todayTasks.isEmpty
                           ? 'Chưa có việc nào được lên lịch hôm nay'
                           : '${todayTasks.length} việc cần quan tâm',
-                      onTap: () => onOpen(3)),
+                      onTap: () => onOpen('tasks')),
                   const Divider(height: 22),
                   _TodayRow(
                       icon: Icons.celebration_outlined,
@@ -125,7 +124,7 @@ class HomePage extends StatelessWidget {
                       detail: nextEvent == null
                           ? 'Thêm sinh nhật, ngày cưới hoặc ngày đặc biệt'
                           : '${nextEvent.entry.title} · ${nextEvent.date.day}/${nextEvent.date.month}/${nextEvent.date.year}',
-                      onTap: () => onOpen(3)),
+                      onTap: () => onOpen('anniversary')),
                 ])),
                 const SizedBox(height: 22),
                 const SectionLabel('Sổ tay của nàng'),
@@ -153,7 +152,7 @@ class HomePage extends StatelessWidget {
                 ]),
                 const SizedBox(height: 18),
                 FilledButton.tonalIcon(
-                    onPressed: () => onOpen(1),
+                    onPressed: () => onOpen('notebook'),
                     icon: const Icon(Icons.add),
                     label: const Text('Ghi lại điều nàng yêu thích')),
               ]);

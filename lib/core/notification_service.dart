@@ -71,8 +71,8 @@ class NotificationService {
     }
     if (store.notificationEnabled('season')) {
       final now = tz.TZDateTime.now(tz.local);
-      var first = tz.TZDateTime(
-          tz.local, now.year, now.month, now.day, store.reminderHour);
+      var first = tz.TZDateTime(tz.local, now.year, now.month, now.day,
+          store.reminderHour, store.reminderMinute);
       if (!first.isAfter(now)) first = first.add(const Duration(days: 1));
       await _plugin.zonedSchedule(
         id: 10,
@@ -96,8 +96,13 @@ class NotificationService {
       final predicted = store.cycleStart!
           .add(Duration(days: store.cycleLength))
           .subtract(const Duration(days: 1));
-      final cycleNotice = tz.TZDateTime(tz.local, predicted.year,
-          predicted.month, predicted.day, store.reminderHour);
+      final cycleNotice = tz.TZDateTime(
+          tz.local,
+          predicted.year,
+          predicted.month,
+          predicted.day,
+          store.reminderHour,
+          store.reminderMinute);
       if (cycleNotice.isAfter(tz.TZDateTime.now(tz.local))) {
         await _plugin.zonedSchedule(
           id: 20,
@@ -134,28 +139,30 @@ class NotificationService {
       final isDaily = entry.repeat == 'daily';
       final isWeekly = entry.repeat == 'weekly';
       final repeats = isAnnual || isMonthly || isDaily || isWeekly;
+      final hour = entry.reminderHour ?? store.reminderHour;
+      final minute = entry.reminderMinute ?? store.reminderMinute;
       var day = tz.TZDateTime(tz.local, entry.date!.year, entry.date!.month,
-          entry.date!.day, store.reminderHour);
+          entry.date!.day, hour, minute);
       if (repeats && !day.isAfter(now)) {
         if (isDaily) {
           day = tz.TZDateTime(
-              tz.local, now.year, now.month, now.day, store.reminderHour);
+              tz.local, now.year, now.month, now.day, hour, minute);
           if (!day.isAfter(now)) day = day.add(const Duration(days: 1));
         } else if (isWeekly) {
           final daysUntil = (day.weekday - now.weekday + 7) % 7;
           day = tz.TZDateTime(
-                  tz.local, now.year, now.month, now.day, store.reminderHour)
+                  tz.local, now.year, now.month, now.day, hour, minute)
               .add(Duration(days: daysUntil));
           if (!day.isAfter(now)) day = day.add(const Duration(days: 7));
         } else if (isAnnual) {
           day = tz.TZDateTime(
-              tz.local, now.year + 1, day.month, day.day, store.reminderHour);
+              tz.local, now.year + 1, day.month, day.day, hour, minute);
         } else {
           var year = now.year;
           var month = now.month;
           while (true) {
-            final candidate = tz.TZDateTime(
-                tz.local, year, month, day.day, store.reminderHour);
+            final candidate =
+                tz.TZDateTime(tz.local, year, month, day.day, hour, minute);
             if (candidate.isAfter(now)) {
               day = candidate;
               break;
@@ -172,13 +179,13 @@ class NotificationService {
           entry.kind == 'Kỷ niệm' && isAnnual ? [30, 7, 3, 1, 0] : [0];
       for (final daysBefore in offsets) {
         var target = day.subtract(Duration(days: daysBefore));
-        final scheduled = tz.TZDateTime(tz.local, target.year, target.month,
-            target.day, store.reminderHour);
+        final scheduled = tz.TZDateTime(
+            tz.local, target.year, target.month, target.day, hour, minute);
         if (!scheduled.isAfter(now) && !repeats) continue;
         // Move annual pre-reminders to next year if this year's date has passed.
         if (isAnnual && !scheduled.isAfter(now)) {
           target = tz.TZDateTime(tz.local, target.year + 1, target.month,
-              target.day, store.reminderHour);
+              target.day, hour, minute);
         }
         final id = 100 +
             ((entry.id.hashCode & 0x7fffffff) % 100000) * 100 +
@@ -224,7 +231,8 @@ class NotificationService {
 
     final now = DateTime.now();
     if (store.notificationEnabled('season')) {
-      var first = DateTime(now.year, now.month, now.day, store.reminderHour);
+      var first = DateTime(now.year, now.month, now.day, store.reminderHour,
+          store.reminderMinute);
       if (!first.isAfter(now)) first = first.add(const Duration(days: 1));
       _scheduleWeb(
           10,
@@ -238,8 +246,8 @@ class NotificationService {
       final predicted = store.cycleStart!
           .add(Duration(days: store.cycleLength))
           .subtract(const Duration(days: 1));
-      final cycleNotice = DateTime(
-          predicted.year, predicted.month, predicted.day, store.reminderHour);
+      final cycleNotice = DateTime(predicted.year, predicted.month,
+          predicted.day, store.reminderHour, store.reminderMinute);
       if (cycleNotice.isAfter(now)) {
         _scheduleWeb(
             20,
@@ -262,8 +270,11 @@ class NotificationService {
           store.notificationEnabled(group);
     })) {
       final isAnnual = entry.repeat == 'yearly';
-      final occurrence = _nextWebOccurrence(
-          entry.date!, now, store.reminderHour, entry.repeat);
+      final hour = entry.reminderHour ?? store.reminderHour;
+      final minute = entry.reminderMinute ?? store.reminderMinute;
+      final initial = DateTime(
+          entry.date!.year, entry.date!.month, entry.date!.day, hour, minute);
+      final occurrence = _nextWebOccurrence(initial, now, hour, entry.repeat);
       final offsets =
           entry.kind == 'Kỷ niệm' && isAnnual ? [30, 7, 3, 1, 0] : [0];
       for (final daysBefore in offsets) {
@@ -271,9 +282,10 @@ class NotificationService {
         if (!target.isAfter(now)) {
           if (isAnnual) {
             final nextYearOccurrence = _nextWebOccurrence(
-                DateTime(occurrence.year + 1, occurrence.month, occurrence.day),
+                DateTime(occurrence.year + 1, occurrence.month, occurrence.day,
+                    hour, minute),
                 now,
-                store.reminderHour,
+                hour,
                 'yearly');
             target = nextYearOccurrence.subtract(Duration(days: daysBefore));
           } else {
@@ -317,15 +329,15 @@ class NotificationService {
     final day = initial.day;
     switch (repeat) {
       case 'daily':
-        var candidate = DateTime(year, month, now.day, hour);
+        var candidate = DateTime(year, month, now.day, hour, initial.minute);
         if (!candidate.isAfter(now)) {
           candidate = candidate.add(const Duration(days: 1));
         }
         return candidate;
       case 'weekly':
         final daysUntil = (initial.weekday - now.weekday + 7) % 7;
-        var candidate =
-            DateTime(year, month, now.day, hour).add(Duration(days: daysUntil));
+        var candidate = DateTime(year, month, now.day, hour, initial.minute)
+            .add(Duration(days: daysUntil));
         if (!candidate.isAfter(now)) {
           candidate = candidate.add(const Duration(days: 7));
         }
@@ -351,7 +363,8 @@ class NotificationService {
           year++;
         }
       default:
-        return DateTime(initial.year, initial.month, initial.day, hour);
+        return DateTime(
+            initial.year, initial.month, initial.day, hour, initial.minute);
     }
   }
 }

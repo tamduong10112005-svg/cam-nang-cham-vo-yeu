@@ -43,7 +43,14 @@ class _NotebookPageState extends State<NotebookPage> {
                     '${e.title} ${e.note} ${e.category} ${e.locationAddress} ${e.locationUrl}'
                         .toLowerCase()
                         .contains(q)))
-            .toList();
+            .toList()
+          ..sort((a, b) {
+            final byTitle = a.title
+                .trim()
+                .toLowerCase()
+                .compareTo(b.title.trim().toLowerCase());
+            return byTitle == 0 ? a.id.compareTo(b.id) : byTitle;
+          });
         return Scaffold(
           backgroundColor: Colors.transparent,
           floatingActionButton: FloatingActionButton.extended(
@@ -100,9 +107,16 @@ class _NotebookPageState extends State<NotebookPage> {
                               child: ListTile(
                             contentPadding: EdgeInsets.zero,
                             leading: _leading(entry),
-                            title: Text(entry.title,
-                                style: const TextStyle(
-                                    fontWeight: FontWeight.w700)),
+                            title: Row(children: [
+                              Text('${index + 1}. ',
+                                  style: const TextStyle(
+                                      color: Color(0xFFB85F7D),
+                                      fontWeight: FontWeight.w800)),
+                              Expanded(
+                                  child: Text(entry.title,
+                                      style: const TextStyle(
+                                          fontWeight: FontWeight.w700)))
+                            ]),
                             subtitle: Text(
                                 [
                                   entry.category,

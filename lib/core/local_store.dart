@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 import 'package:cryptography/cryptography.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -68,13 +69,16 @@ class PlannerEntry {
       this.priority = 1,
       this.done = false,
       this.notification = false,
-      this.repeat = 'none'});
+      this.repeat = 'none',
+      this.reminderHour,
+      this.reminderMinute});
   final String id, kind, title, details;
   final DateTime? date;
   final int priority;
   final bool done, notification;
   // none, daily, weekly, monthly, or yearly.
   final String repeat;
+  final int? reminderHour, reminderMinute;
   PlannerEntry copyWith(
           {String? title,
           String? details,
@@ -82,7 +86,9 @@ class PlannerEntry {
           int? priority,
           bool? done,
           bool? notification,
-          String? repeat}) =>
+          String? repeat,
+          int? reminderHour,
+          int? reminderMinute}) =>
       PlannerEntry(
           id: id,
           kind: kind,
@@ -92,7 +98,9 @@ class PlannerEntry {
           priority: priority ?? this.priority,
           done: done ?? this.done,
           notification: notification ?? this.notification,
-          repeat: repeat ?? this.repeat);
+          repeat: repeat ?? this.repeat,
+          reminderHour: reminderHour ?? this.reminderHour,
+          reminderMinute: reminderMinute ?? this.reminderMinute);
   Map<String, Object?> toJson() => {
         'id': id,
         'kind': kind,
@@ -102,7 +110,9 @@ class PlannerEntry {
         'priority': priority,
         'done': done,
         'notification': notification,
-        'repeat': repeat
+        'repeat': repeat,
+        'reminderHour': reminderHour,
+        'reminderMinute': reminderMinute
       };
   factory PlannerEntry.fromJson(Map<String, dynamic> json) => PlannerEntry(
       id: json['id'] as String,
@@ -113,7 +123,9 @@ class PlannerEntry {
       priority: (json['priority'] as num?)?.toInt() ?? 1,
       done: json['done'] as bool? ?? false,
       notification: json['notification'] as bool? ?? false,
-      repeat: json['repeat'] as String? ?? 'none');
+      repeat: json['repeat'] as String? ?? 'none',
+      reminderHour: (json['reminderHour'] as num?)?.toInt(),
+      reminderMinute: (json['reminderMinute'] as num?)?.toInt());
 }
 
 @immutable
@@ -158,11 +170,25 @@ class OutingStop {
     this.link = '',
     this.imagePath,
     this.cost = 0,
+    this.sequence,
   });
   final String id, timeRange, place, note, address, link;
   final String tripId;
   final String? imagePath;
   final int cost;
+  final int? sequence;
+  OutingStop copyWith({int? sequence}) => OutingStop(
+        id: id,
+        tripId: tripId,
+        timeRange: timeRange,
+        place: place,
+        note: note,
+        address: address,
+        link: link,
+        imagePath: imagePath,
+        cost: cost,
+        sequence: sequence ?? this.sequence,
+      );
   Map<String, Object?> toJson() => {
         'id': id,
         'tripId': tripId,
@@ -173,6 +199,7 @@ class OutingStop {
         'link': link,
         'imagePath': imagePath,
         'cost': cost,
+        'sequence': sequence,
       };
   factory OutingStop.fromJson(Map<String, dynamic> json) => OutingStop(
         id: json['id'] as String,
@@ -184,16 +211,23 @@ class OutingStop {
         link: json['link'] as String? ?? '',
         imagePath: json['imagePath'] as String?,
         cost: (json['cost'] as num?)?.toInt() ?? 0,
+        sequence: (json['sequence'] as num?)?.toInt(),
       );
 }
 
 @immutable
 class OutingTrip {
-  const OutingTrip({required this.id, required this.name});
+  const OutingTrip({required this.id, required this.name, this.sequence});
   final String id, name;
-  Map<String, Object?> toJson() => {'id': id, 'name': name};
-  factory OutingTrip.fromJson(Map<String, dynamic> json) =>
-      OutingTrip(id: json['id'] as String, name: json['name'] as String? ?? '');
+  final int? sequence;
+  OutingTrip copyWith({String? name, int? sequence}) => OutingTrip(
+      id: id, name: name ?? this.name, sequence: sequence ?? this.sequence);
+  Map<String, Object?> toJson() =>
+      {'id': id, 'name': name, 'sequence': sequence};
+  factory OutingTrip.fromJson(Map<String, dynamic> json) => OutingTrip(
+      id: json['id'] as String,
+      name: json['name'] as String? ?? '',
+      sequence: (json['sequence'] as num?)?.toInt());
 }
 
 class LocalStore extends ChangeNotifier {
@@ -233,6 +267,33 @@ class LocalStore extends ChangeNotifier {
   String get nickname => _private['nickname'] as String? ?? '';
   int get themeColorValue =>
       (_private['themeColor'] as num?)?.toInt() ?? 0xFFB85F7D;
+  int get textColorValue =>
+      (_private['textColor'] as num?)?.toInt() ?? 0xFF342630;
+  String get fontFamily => _private['fontFamily'] as String? ?? 'Roboto';
+  String get homeGreeting =>
+      _private['homeGreeting'] as String? ?? 'Hôm nay yêu nàng nhé';
+  static const defaultDailyMessages = [
+    'Lắng nghe nàng bằng cả sự chú tâm.',
+    'Chúc bé yêu một ngày thật nhẹ nhàng và nhiều niềm vui.',
+    'Hôm nay em cảm thấy thế nào? Anh luôn sẵn lòng lắng nghe.',
+    'Nhớ uống nước và dành chút thời gian nghỉ ngơi nhé, bé yêu.',
+    'Cảm ơn em vì đã làm những ngày bình thường trở nên đặc biệt.',
+  ];
+  List<String> get dailyMessages {
+    final saved =
+        (_private['dailyMessages'] as List?)?.whereType<String>().toList();
+    return saved == null || saved.isEmpty
+        ? List<String>.from(defaultDailyMessages)
+        : saved;
+  }
+
+  String get dailyMessage {
+    final messages = dailyMessages;
+    if (messages.isEmpty) return defaultDailyMessages.first;
+    final saved = _private['dailyMessage'] as String?;
+    return saved != null && messages.contains(saved) ? saved : messages.first;
+  }
+
   bool get hasPin => _prefs.getString(_pinKey) != null;
   String? get pinHash => _prefs.getString(_pinKey);
   bool get biometricEnabled => _prefs.getBool(_bioKey) ?? false;
@@ -254,6 +315,7 @@ class LocalStore extends ChangeNotifier {
       };
   bool get remindersEnabled => _notificationGroups.any(notificationEnabled);
   int get reminderHour => _prefs.getInt(_reminderTimeKey) ?? 20;
+  int get reminderMinute => _prefs.getInt('reminders.minute.v1') ?? 0;
   List<int> get seasonMonths =>
       _prefs.getStringList(_seasonKey)?.map(int.parse).toList() ??
       [5, 6, 7, 8, 9, 10];
@@ -271,6 +333,15 @@ class LocalStore extends ChangeNotifier {
     final settings = await _readSecureValue(_privateKey);
     if (settings != null) {
       _private = Map<String, dynamic>.from(jsonDecode(settings) as Map);
+    }
+    final today = DateTime.now();
+    final dateKey = '${today.year}-${today.month}-${today.day}';
+    if (_private['dailyMessageDate'] != dateKey ||
+        !dailyMessages.contains(_private['dailyMessage'])) {
+      final messages = dailyMessages;
+      _private['dailyMessageDate'] = dateKey;
+      _private['dailyMessage'] = messages[Random().nextInt(messages.length)];
+      await _savePrivate();
     }
     final legacyStart = _prefs.getString(_cycleStartKey);
     final legacyLength = _prefs.getInt(_cycleLengthKey);
@@ -388,7 +459,33 @@ class LocalStore extends ChangeNotifier {
   Future<void> saveOutingStop(OutingStop stop) async {
     final i = _outings.indexWhere((e) => e.id == stop.id);
     if (i < 0) {
-      _outings = [..._outings, stop];
+      final sameTrip = _outings.where((e) => e.tripId == stop.tripId).toList()
+        ..sort((a, b) {
+          if (a.sequence != null && b.sequence != null) {
+            return a.sequence!.compareTo(b.sequence!);
+          }
+          return a.id.compareTo(b.id);
+        });
+      if (sameTrip.any((e) => e.sequence != null)) {
+        final maxOrder = sameTrip.fold<int>(
+            -1,
+            (value, item) => item.sequence == null || item.sequence! <= value
+                ? value
+                : item.sequence!);
+        _outings = [..._outings, stop.copyWith(sequence: maxOrder + 1)];
+      } else {
+        final positions = {
+          for (var n = 0; n < sameTrip.length; n++) sameTrip[n].id: n
+        };
+        _outings = [
+          for (final item in _outings)
+            if (positions.containsKey(item.id))
+              item.copyWith(sequence: positions[item.id])
+            else
+              item,
+          stop.copyWith(sequence: sameTrip.length),
+        ];
+      }
     } else {
       _outings[i] = stop;
     }
@@ -398,7 +495,31 @@ class LocalStore extends ChangeNotifier {
   Future<void> saveOutingTrip(OutingTrip trip) async {
     final i = _outingTrips.indexWhere((e) => e.id == trip.id);
     if (i < 0) {
-      _outingTrips = [..._outingTrips, trip];
+      final ordered = [..._outingTrips]..sort((a, b) {
+          if (a.sequence != null && b.sequence != null) {
+            return a.sequence!.compareTo(b.sequence!);
+          }
+          return a.id.compareTo(b.id);
+        });
+      if (ordered.any((item) => item.sequence != null)) {
+        final maxOrder = ordered.fold<int>(
+            -1,
+            (value, item) => item.sequence == null || item.sequence! <= value
+                ? value
+                : item.sequence!);
+        _outingTrips = [..._outingTrips, trip.copyWith(sequence: maxOrder + 1)];
+      } else {
+        final positions = {
+          for (var n = 0; n < ordered.length; n++) ordered[n].id: n
+        };
+        _outingTrips = [
+          for (final item in _outingTrips)
+            positions.containsKey(item.id)
+                ? item.copyWith(sequence: positions[item.id])
+                : item,
+          trip.copyWith(sequence: ordered.length),
+        ];
+      }
     } else {
       _outingTrips[i] = trip;
     }
@@ -496,6 +617,36 @@ class LocalStore extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> saveTextColor(int value) async {
+    _private['textColor'] = value;
+    await _savePrivate();
+    notifyListeners();
+  }
+
+  Future<void> saveFontFamily(String value) async {
+    _private['fontFamily'] = value;
+    await _savePrivate();
+    notifyListeners();
+  }
+
+  Future<void> saveDailyContent(String greeting, List<String> messages) async {
+    final clean =
+        messages.map((e) => e.trim()).where((e) => e.isNotEmpty).toList();
+    _private['homeGreeting'] =
+        greeting.trim().isEmpty ? 'Hôm nay yêu nàng nhé' : greeting.trim();
+    _private['dailyMessages'] =
+        clean.isEmpty ? List<String>.from(defaultDailyMessages) : clean;
+    if (!dailyMessages.contains(_private['dailyMessage'])) {
+      final today = DateTime.now();
+      _private['dailyMessageDate'] =
+          '${today.year}-${today.month}-${today.day}';
+      _private['dailyMessage'] =
+          dailyMessages[Random().nextInt(dailyMessages.length)];
+    }
+    await _savePrivate();
+    notifyListeners();
+  }
+
   Future<void> saveSeasonMonths(List<int> months) async {
     await _prefs.setStringList(
         _seasonKey, months.map((e) => e.toString()).toList());
@@ -520,6 +671,37 @@ class LocalStore extends ChangeNotifier {
   Future<void> saveReminderHour(int hour) async {
     await _prefs.setInt(_reminderTimeKey, hour.clamp(0, 23));
     notifyListeners();
+  }
+
+  Future<void> saveReminderTime(int hour, int minute) async {
+    await _prefs.setInt(_reminderTimeKey, hour.clamp(0, 23));
+    await _prefs.setInt('reminders.minute.v1', minute.clamp(0, 59));
+    notifyListeners();
+  }
+
+  Future<void> reorderOutingStops(
+      String tripId, List<String> orderedIds) async {
+    final positions = {
+      for (var i = 0; i < orderedIds.length; i++) orderedIds[i]: i
+    };
+    _outings = _outings
+        .map((stop) => stop.tripId == tripId && positions.containsKey(stop.id)
+            ? stop.copyWith(sequence: positions[stop.id])
+            : stop)
+        .toList();
+    await _saveList(_outingsKey, _outings, (e) => e.toJson());
+  }
+
+  Future<void> reorderOutingTrips(List<String> orderedIds) async {
+    final positions = {
+      for (var i = 0; i < orderedIds.length; i++) orderedIds[i]: i
+    };
+    _outingTrips = _outingTrips
+        .map((trip) => positions.containsKey(trip.id)
+            ? trip.copyWith(sequence: positions[trip.id])
+            : trip)
+        .toList();
+    await _saveList(_outingTripsKey, _outingTrips, (e) => e.toJson());
   }
 
   Future<void> savePinHash(String? hash) async {
@@ -569,10 +751,15 @@ class LocalStore extends ChangeNotifier {
         'cycleLength': cycleLength,
         'nickname': nickname,
         'themeColor': themeColorValue,
+        'textColor': textColorValue,
+        'fontFamily': fontFamily,
+        'homeGreeting': homeGreeting,
+        'dailyMessages': dailyMessages,
         'seasonMonths': seasonMonths,
         'remindersEnabled': remindersEnabled,
         'notificationSettings': notificationSettings,
-        'reminderHour': reminderHour
+        'reminderHour': reminderHour,
+        'reminderMinute': reminderMinute
       },
     };
   }
@@ -627,6 +814,7 @@ class LocalStore extends ChangeNotifier {
           link: stop.link,
           imagePath: await saveImageBytes(base64Decode(imageBytes)),
           cost: stop.cost,
+          sequence: stop.sequence,
         );
       }
       _outings.add(stop);
@@ -656,7 +844,13 @@ class LocalStore extends ChangeNotifier {
       'cycleStart': settings['cycleStart'],
       'cycleLength': (settings['cycleLength'] as num?)?.toInt() ?? 28,
       'nickname': settings['nickname'] as String? ?? '',
-      'themeColor': (settings['themeColor'] as num?)?.toInt() ?? 0xFFB85F7D
+      'themeColor': (settings['themeColor'] as num?)?.toInt() ?? 0xFFB85F7D,
+      'textColor': (settings['textColor'] as num?)?.toInt() ?? 0xFF342630,
+      'fontFamily': settings['fontFamily'] as String? ?? 'Roboto',
+      'homeGreeting':
+          settings['homeGreeting'] as String? ?? 'Hôm nay yêu nàng nhé',
+      'dailyMessages':
+          settings['dailyMessages'] as List? ?? defaultDailyMessages
     };
     await _saveList(_notesKey, _notes, (e) => e.toJson());
     await _saveList(_plannerKey, _planner, (e) => e.toJson());
@@ -680,6 +874,8 @@ class LocalStore extends ChangeNotifier {
         _reminderKey, settings['remindersEnabled'] as bool? ?? false);
     await _prefs.setInt(
         _reminderTimeKey, (settings['reminderHour'] as num?)?.toInt() ?? 20);
+    await _prefs.setInt('reminders.minute.v1',
+        (settings['reminderMinute'] as num?)?.toInt() ?? 0);
     notifyListeners();
   }
 

@@ -5,14 +5,16 @@ import '../../core/notification_service.dart';
 import '../../shared/widgets.dart';
 
 class RemindersPage extends StatefulWidget {
-  const RemindersPage({super.key, required this.store});
+  const RemindersPage(
+      {super.key, required this.store, this.initialKind = 'Kỷ niệm'});
   final LocalStore store;
+  final String initialKind;
   @override
   State<RemindersPage> createState() => _RemindersPageState();
 }
 
 class _RemindersPageState extends State<RemindersPage> {
-  String _kind = 'Kỷ niệm';
+  late String _kind = widget.initialKind;
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
         animation: widget.store,
@@ -68,10 +70,6 @@ class _RemindersPageState extends State<RemindersPage> {
                     if (entries.isEmpty) _emptyState(),
                     if (kIsWeb) _webReminderNotice(),
                     ...entries.map(_entryCard),
-                    const SizedBox(height: 8),
-                    _dailyReminderCard(),
-                    const SizedBox(height: 10),
-                    _notificationGroupsCard(),
                     if (_kind == 'Kỷ niệm')
                       const Padding(
                           padding: EdgeInsets.only(top: 12),
@@ -160,7 +158,9 @@ class _RemindersPageState extends State<RemindersPage> {
                   if (entry.repeat == 'daily') 'Lặp hằng ngày',
                   if (entry.repeat == 'weekly') 'Lặp hằng tuần',
                   if (entry.details.isNotEmpty) entry.details,
-                  if (entry.notification) 'Có thông báo hiện nội dung'
+                  if (entry.notification) 'Có thông báo hiện nội dung',
+                  if (entry.notification)
+                    'Lúc ${(entry.reminderHour ?? widget.store.reminderHour).toString().padLeft(2, '0')}:${(entry.reminderMinute ?? widget.store.reminderMinute).toString().padLeft(2, '0')}'
                 ].join(' · '),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis),
@@ -188,8 +188,6 @@ class _RemindersPageState extends State<RemindersPage> {
             Expanded(
                 child: Text(rainy ? 'Mùa mưa' : 'Mùa nắng',
                     style: const TextStyle(fontWeight: FontWeight.w800))),
-            TextButton(
-                onPressed: _configureSeason, child: const Text('Tùy chỉnh'))
           ]),
           const SizedBox(height: 8),
           ...(rainy
@@ -214,126 +212,6 @@ class _RemindersPageState extends State<RemindersPage> {
         ])),
       );
 
-  Widget _dailyReminderCard() => SoftCard(
-          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Icon(Icons.notifications_active_outlined,
-            color: Color(0xFFB85F7D)),
-        const SizedBox(width: 10),
-        Expanded(
-            child:
-                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('Nhắc hằng ngày theo mùa',
-              style: TextStyle(fontWeight: FontWeight.w700)),
-          const SizedBox(height: 4),
-          Text(
-              'Tháng mưa: ${widget.store.seasonMonths.map((m) => 'T$m').join(', ')}',
-              style: TextStyle(color: Colors.brown.shade400)),
-          const SizedBox(height: 8),
-          Text(
-              'Giờ nhắc chung: ${widget.store.reminderHour.toString().padLeft(2, '0')}:00'),
-          TextButton.icon(
-              onPressed: _configureSeason,
-              icon: const Icon(Icons.tune),
-              label: const Text('Chọn tháng mùa mưa & giờ nhắc')),
-        ])),
-      ]));
-
-  Widget _notificationGroupsCard() => SoftCard(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('Bật/tắt từng nhóm thông báo',
-              style: TextStyle(fontWeight: FontWeight.w800)),
-          const SizedBox(height: 4),
-          Text('Tên lịch và ghi chú có thể hiện ngoài màn hình khóa.',
-              style: TextStyle(color: Colors.brown.shade400, fontSize: 12)),
-          _groupSwitch(
-              'season', 'Gợi ý mùa mưa / mùa nắng', Icons.wb_sunny_outlined),
-          _groupSwitch('cycle', 'Nhắc chu kỳ', Icons.water_drop_outlined),
-          _groupSwitch('anniversary', 'Kỷ niệm', Icons.celebration_outlined),
-          _groupSwitch('health', 'Sức khỏe', Icons.health_and_safety_outlined),
-          _groupSwitch('task', 'Việc chăm sóc', Icons.checklist),
-        ]),
-      );
-
-  Widget _groupSwitch(String group, String label, IconData icon) =>
-      SwitchListTile(
-        contentPadding: EdgeInsets.zero,
-        secondary: Icon(icon, color: const Color(0xFFB85F7D)),
-        title: Text(label),
-        value: widget.store.notificationEnabled(group),
-        onChanged: (value) => _toggleGroup(group, value),
-      );
-
-  Future<void> _toggleGroup(String group, bool enabled) async {
-    if (enabled && !await NotificationService.instance.requestPermission()) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-            content: Text(
-                'Bạn chưa cấp quyền thông báo. Có thể bật quyền trong Cài đặt.')));
-      }
-      return;
-    }
-    await widget.store.saveNotificationGroup(group, enabled);
-    await NotificationService.instance.reschedule(widget.store);
-  }
-
-  Future<void> _configureSeason() async {
-    var months = widget.store.seasonMonths.toSet();
-    var hour = widget.store.reminderHour;
-    await showDialog<void>(
-        context: context,
-        builder: (context) => StatefulBuilder(
-            builder: (context, setDialog) => AlertDialog(
-                  title: const Text('Mùa mưa & giờ nhắc'),
-                  content: SizedBox(
-                      width: 360,
-                      child: Column(mainAxisSize: MainAxisSize.min, children: [
-                        const Align(
-                            alignment: Alignment.centerLeft,
-                            child: Text('Chọn các tháng được xem là mùa mưa:')),
-                        const SizedBox(height: 8),
-                        Wrap(
-                            spacing: 4,
-                            children: List.generate(12, (i) {
-                              final m = i + 1;
-                              return FilterChip(
-                                  label: Text('T$m'),
-                                  selected: months.contains(m),
-                                  onSelected: (v) => setDialog(() =>
-                                      v ? months.add(m) : months.remove(m)));
-                            })),
-                        const SizedBox(height: 12),
-                        DropdownButtonFormField<int>(
-                            initialValue: hour,
-                            decoration: const InputDecoration(
-                                labelText: 'Giờ nhắc hằng ngày'),
-                            items: List.generate(
-                                24,
-                                (h) => DropdownMenuItem(
-                                    value: h,
-                                    child: Text(
-                                        '${h.toString().padLeft(2, '0')}:00'))),
-                            onChanged: (v) {
-                              if (v != null) setDialog(() => hour = v);
-                            }),
-                      ])),
-                  actions: [
-                    TextButton(
-                        onPressed: () => Navigator.pop(context),
-                        child: const Text('Hủy')),
-                    FilledButton(
-                        onPressed: () async {
-                          await widget.store
-                              .saveSeasonMonths(months.toList()..sort());
-                          await widget.store.saveReminderHour(hour);
-                          await NotificationService.instance
-                              .reschedule(widget.store);
-                          if (context.mounted) Navigator.pop(context);
-                        },
-                        child: const Text('Lưu'))
-                  ],
-                )));
-  }
-
   Future<void> _edit([PlannerEntry? entry]) async {
     final title = TextEditingController(text: entry?.title ?? '');
     final details = TextEditingController(text: entry?.details ?? '');
@@ -342,6 +220,9 @@ class _RemindersPageState extends State<RemindersPage> {
     var notification = entry?.notification ?? true;
     var repeat = entry?.repeat ?? (_kind == 'Kỷ niệm' ? 'yearly' : 'none');
     var done = entry?.done ?? false;
+    var reminderTime = TimeOfDay(
+        hour: entry?.reminderHour ?? widget.store.reminderHour,
+        minute: entry?.reminderMinute ?? widget.store.reminderMinute);
     final saved = await showModalBottomSheet<bool>(
         context: context,
         isScrollControlled: true,
@@ -425,6 +306,21 @@ class _RemindersPageState extends State<RemindersPage> {
                                 'Tên lịch và ghi chú có thể hiện trên màn hình khóa'),
                             value: notification,
                             onChanged: (v) => setSheet(() => notification = v)),
+                        if (notification)
+                          ListTile(
+                              contentPadding: EdgeInsets.zero,
+                              leading: const Icon(Icons.schedule),
+                              title: const Text('Giờ và phút nhắc'),
+                              subtitle: Text(reminderTime.format(context)),
+                              trailing: const Icon(Icons.edit_outlined),
+                              onTap: () async {
+                                final picked = await showTimePicker(
+                                    context: context,
+                                    initialTime: reminderTime);
+                                if (picked != null) {
+                                  setSheet(() => reminderTime = picked);
+                                }
+                              }),
                         if (_kind == 'Việc chăm sóc')
                           CheckboxListTile(
                               contentPadding: EdgeInsets.zero,
@@ -450,7 +346,9 @@ class _RemindersPageState extends State<RemindersPage> {
           priority: priority,
           done: done,
           notification: notification,
-          repeat: repeat);
+          repeat: repeat,
+          reminderHour: reminderTime.hour,
+          reminderMinute: reminderTime.minute);
       await widget.store.savePlanner(item);
       if (notification &&
           !await NotificationService.instance.requestPermission() &&

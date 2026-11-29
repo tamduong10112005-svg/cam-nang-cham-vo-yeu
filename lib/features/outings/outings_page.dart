@@ -47,7 +47,13 @@ class _OutingsPageState extends State<OutingsPage> {
   Widget build(BuildContext context) => AnimatedBuilder(
       animation: widget.store,
       builder: (context, _) {
-        final trips = widget.store.outingTrips;
+        final trips = widget.store.outingTrips.toList()
+          ..sort((a, b) {
+            if (a.sequence != null && b.sequence != null) {
+              return a.sequence!.compareTo(b.sequence!);
+            }
+            return a.id.compareTo(b.id);
+          });
         return Scaffold(
           backgroundColor: Colors.transparent,
           floatingActionButton: FloatingActionButton.extended(
@@ -86,12 +92,15 @@ class _OutingsPageState extends State<OutingsPage> {
                                 ])))
                     : ListView(
                         padding: const EdgeInsets.fromLTRB(20, 0, 20, 100),
-                        children: trips.map(_tripCard).toList()))
+                        children: List.generate(
+                            trips.length,
+                            (index) =>
+                                _tripCard(trips[index], index, trips.length))))
           ]),
         );
       });
 
-  Widget _tripCard(OutingTrip trip) {
+  Widget _tripCard(OutingTrip trip, int index, int count) {
     final stops =
         widget.store.outings.where((stop) => stop.tripId == trip.id).toList();
     final total = stops.fold<int>(0, (sum, stop) => sum + stop.cost);
@@ -106,13 +115,14 @@ class _OutingsPageState extends State<OutingsPage> {
                 leading: const CircleAvatar(
                     backgroundColor: Color(0xFFFFF1F5),
                     child: Icon(Icons.map_outlined, color: Color(0xFFB85F7D))),
-                title: Text(trip.name,
+                title: Text('${index + 1}. ${trip.name}',
                     style: const TextStyle(fontWeight: FontWeight.w800)),
                 subtitle: Text('${stops.length} điểm · ${_formatMoney(total)}',
                     maxLines: 1, overflow: TextOverflow.ellipsis),
                 trailing: PopupMenuButton<String>(
                     onSelected: (value) {
                       if (value == 'rename') _rename(trip);
+                      if (value == 'move') _moveTrip(trip, index, count);
                       if (value == 'delete') {
                         widget.store.deleteOutingTrip(trip.id);
                       }
@@ -125,6 +135,8 @@ class _OutingsPageState extends State<OutingsPage> {
                               value: 'share',
                               child: Text('Chia sẻ lịch trình')),
                           PopupMenuItem(
+                              value: 'move', child: Text('Di chuyển thứ tự')),
+                          PopupMenuItem(
                               value: 'rename', child: Text('Đổi tên')),
                           PopupMenuItem(
                               value: 'delete', child: Text('Xóa mục')),
@@ -134,6 +146,47 @@ class _OutingsPageState extends State<OutingsPage> {
                     MaterialPageRoute<void>(
                         builder: (_) => _OutingDetailPage(
                             store: widget.store, trip: trip))))));
+  }
+
+  Future<void> _moveTrip(OutingTrip trip, int currentIndex, int count) async {
+    var position = currentIndex + 1;
+    final chosen = await showDialog<int>(
+        context: context,
+        builder: (context) => StatefulBuilder(
+            builder: (context, setDialog) => AlertDialog(
+                  title: const Text('Di chuyển mục đi chơi'),
+                  content: DropdownButtonFormField<int>(
+                      initialValue: position,
+                      decoration:
+                          const InputDecoration(labelText: 'Vị trí mới'),
+                      items: List.generate(
+                          count,
+                          (i) => DropdownMenuItem(
+                              value: i + 1, child: Text('Vị trí ${i + 1}'))),
+                      onChanged: (value) {
+                        if (value != null) setDialog(() => position = value);
+                      }),
+                  actions: [
+                    TextButton(
+                        onPressed: () => Navigator.pop(context),
+                        child: const Text('Hủy')),
+                    FilledButton(
+                        onPressed: () => Navigator.pop(context, position),
+                        child: const Text('Di chuyển'))
+                  ],
+                )));
+    if (chosen == null || chosen == currentIndex + 1) return;
+    final ordered = widget.store.outingTrips.toList()
+      ..sort((a, b) {
+        if (a.sequence != null && b.sequence != null) {
+          return a.sequence!.compareTo(b.sequence!);
+        }
+        return a.id.compareTo(b.id);
+      });
+    ordered.removeWhere((item) => item.id == trip.id);
+    ordered.insert(chosen - 1, trip);
+    await widget.store
+        .reorderOutingTrips(ordered.map((item) => item.id).toList());
   }
 
   Future<String?> _nameDialog({String name = ''}) async {
@@ -194,6 +247,9 @@ class _OutingDetailPageState extends State<_OutingDetailPage> {
             .where((stop) => stop.tripId == widget.trip.id)
             .toList()
           ..sort((a, b) {
+            if (a.sequence != null && b.sequence != null) {
+              return a.sequence!.compareTo(b.sequence!);
+            }
             final aOrder = int.tryParse(a.id);
             final bOrder = int.tryParse(b.id);
             if (aOrder != null && bOrder != null) {
@@ -281,8 +337,10 @@ class _OutingDetailPageState extends State<_OutingDetailPage> {
                                       ]),
                                     ])),
                               const SizedBox(height: 12),
-                              ...List.generate(stops.length,
-                                  (index) => _card(stops[index], index + 1)),
+                              ...List.generate(
+                                  stops.length,
+                                  (index) => _card(stops[index], index + 1,
+                                      index, stops.length)),
                               const SizedBox(height: 12),
                               OutlinedButton.icon(
                                   onPressed: () => _edit(),
@@ -294,7 +352,7 @@ class _OutingDetailPageState extends State<_OutingDetailPage> {
         );
       });
 
-  Widget _card(OutingStop s, int sequence) => Padding(
+  Widget _card(OutingStop s, int sequence, int index, int count) => Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: SoftCard(
           child:
@@ -321,10 +379,13 @@ class _OutingDetailPageState extends State<_OutingDetailPage> {
           PopupMenuButton<String>(
               onSelected: (v) {
                 if (v == 'edit') _edit(s);
+                if (v == 'move') _moveStop(s, index, count);
                 if (v == 'delete') widget.store.deleteOutingStop(s.id);
               },
               itemBuilder: (_) => const [
                     PopupMenuItem(value: 'edit', child: Text('Chỉnh sửa')),
+                    PopupMenuItem(
+                        value: 'move', child: Text('Di chuyển thứ tự')),
                     PopupMenuItem(value: 'delete', child: Text('Xóa'))
                   ]),
         ]),
@@ -353,6 +414,53 @@ class _OutingDetailPageState extends State<_OutingDetailPage> {
               icon: const Icon(Icons.directions_outlined),
               label: const Text('Mở địa điểm trên bản đồ')),
       ])));
+
+  Future<void> _moveStop(OutingStop stop, int currentIndex, int count) async {
+    var position = currentIndex + 1;
+    final chosen = await showDialog<int>(
+        context: context,
+        builder: (context) => StatefulBuilder(
+            builder: (context, setDialog) => AlertDialog(
+                  title: const Text('Di chuyển điểm đến'),
+                  content: DropdownButtonFormField<int>(
+                      initialValue: position,
+                      decoration:
+                          const InputDecoration(labelText: 'Vị trí mới'),
+                      items: List.generate(
+                          count,
+                          (i) => DropdownMenuItem(
+                              value: i + 1, child: Text('Vị trí ${i + 1}'))),
+                      onChanged: (value) {
+                        if (value != null) setDialog(() => position = value);
+                      }),
+                  actions: [
+                    TextButton(
+                        onPressed: () => Navigator.pop(context),
+                        child: const Text('Hủy')),
+                    FilledButton(
+                        onPressed: () => Navigator.pop(context, position),
+                        child: const Text('Di chuyển'))
+                  ],
+                )));
+    if (chosen == null || chosen == currentIndex + 1) return;
+    final ordered = widget.store.outings
+        .where((item) => item.tripId == widget.trip.id)
+        .toList()
+      ..sort((a, b) {
+        if (a.sequence != null && b.sequence != null) {
+          return a.sequence!.compareTo(b.sequence!);
+        }
+        final first = int.tryParse(a.id);
+        final second = int.tryParse(b.id);
+        return first != null && second != null
+            ? first.compareTo(second)
+            : a.id.compareTo(b.id);
+      });
+    ordered.removeWhere((item) => item.id == stop.id);
+    ordered.insert(chosen - 1, stop);
+    await widget.store.reorderOutingStops(
+        widget.trip.id, ordered.map((item) => item.id).toList());
+  }
 
   Uri? _uri(String link, String address) {
     final raw = link.trim();
@@ -528,6 +636,7 @@ class _OutingDetailPageState extends State<_OutingDetailPage> {
       await widget.store.saveOutingStop(OutingStop(
           id: old?.id ?? DateTime.now().microsecondsSinceEpoch.toString(),
           tripId: widget.trip.id,
+          sequence: old?.sequence,
           timeRange: time.text.trim(),
           place: place.text.trim(),
           address: address.text.trim(),

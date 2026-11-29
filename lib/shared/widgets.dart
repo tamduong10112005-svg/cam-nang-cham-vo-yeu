@@ -19,7 +19,8 @@ class PageHeading extends StatelessWidget {
           const SizedBox(height: 6),
           Text(title,
               style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                  fontWeight: FontWeight.w800, color: const Color(0xFF342630))),
+                  fontWeight: FontWeight.w800,
+                  color: Theme.of(context).colorScheme.onSurface)),
           if (subtitle != null) ...[
             const SizedBox(height: 4),
             Text(subtitle!, style: TextStyle(color: Colors.brown.shade400))
@@ -33,8 +34,10 @@ class SectionLabel extends StatelessWidget {
   final String title;
   @override
   Widget build(BuildContext context) => Text(title,
-      style: const TextStyle(
-          fontSize: 17, fontWeight: FontWeight.w800, color: Color(0xFF342630)));
+      style: TextStyle(
+          fontSize: 17,
+          fontWeight: FontWeight.w800,
+          color: Theme.of(context).colorScheme.onSurface));
 }
 
 class SoftCard extends StatelessWidget {

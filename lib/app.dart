@@ -11,7 +11,6 @@ import 'features/profile/profile_page.dart';
 import 'features/reminders/reminders_page.dart';
 
 const _rose = Color(0xFFB85F7D);
-const _ink = Color(0xFF342630);
 
 class LoveCareApp extends StatelessWidget {
   const LoveCareApp({super.key, required this.store});
@@ -21,6 +20,7 @@ class LoveCareApp extends StatelessWidget {
       animation: store,
       builder: (context, _) {
         final accent = Color(store.themeColorValue);
+        final textColor = Color(store.textColorValue);
         final soft =
             Color.alphaBlend(accent.withValues(alpha: .12), Colors.white);
         return MaterialApp(
@@ -32,11 +32,15 @@ class LoveCareApp extends StatelessWidget {
             colorScheme: ColorScheme.fromSeed(
                 seedColor: accent,
                 primary: accent,
-                onSurface: _ink,
+                onSurface: textColor,
                 surface: Colors.white),
-            appBarTheme: const AppBarTheme(
-                backgroundColor: Color(0xFFFFF8FA),
-                foregroundColor: _ink,
+            textTheme: ThemeData.light().textTheme.apply(
+                fontFamily: store.fontFamily,
+                bodyColor: textColor,
+                displayColor: textColor),
+            appBarTheme: AppBarTheme(
+                backgroundColor: soft,
+                foregroundColor: textColor,
                 elevation: 0),
             cardTheme: CardThemeData(
               color: Colors.white,
@@ -67,6 +71,7 @@ class MainShell extends StatefulWidget {
 
 class _MainShellState extends State<MainShell> {
   int _index = 0;
+  String _reminderKind = 'Kỷ niệm';
 
   @override
   void initState() {
@@ -81,11 +86,27 @@ class _MainShellState extends State<MainShell> {
     final pages = [
       HomePage(
           store: widget.store,
-          onOpen: (index) => setState(() => _index = index)),
+          onOpen: (destination) => setState(() {
+                if (destination == 'cycle') {
+                  _index = 2;
+                } else if (destination == 'notebook') {
+                  _index = 1;
+                } else {
+                  _index = 4;
+                  _reminderKind = switch (destination) {
+                    'tasks' => 'Việc chăm sóc',
+                    'anniversary' => 'Kỷ niệm',
+                    _ => 'Kỷ niệm',
+                  };
+                }
+              })),
       NotebookPage(store: widget.store),
       CyclePage(store: widget.store),
       OutingsPage(store: widget.store),
-      RemindersPage(store: widget.store),
+      RemindersPage(
+          key: ValueKey(_reminderKind),
+          store: widget.store,
+          initialKind: _reminderKind),
       ProfilePage(store: widget.store),
     ];
     return Scaffold(

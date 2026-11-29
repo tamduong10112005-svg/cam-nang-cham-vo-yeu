@@ -61,6 +61,68 @@ class ProfilePage extends StatelessWidget {
                           'Tùy chỉnh'),
                       trailing: const Icon(Icons.chevron_right),
                       onTap: () => _chooseThemeColor(context))),
+              const SizedBox(height: 10),
+              SoftCard(
+                  child: ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: const Icon(Icons.text_fields,
+                          color: Color(0xFFB85F7D)),
+                      title: const Text('Màu chữ và phông chữ',
+                          style: TextStyle(fontWeight: FontWeight.w700)),
+                      subtitle: Text(store.fontFamily),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => _editTextStyle(context))),
+              const SizedBox(height: 10),
+              SoftCard(
+                  child: ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: const Icon(Icons.format_quote,
+                          color: Color(0xFFB85F7D)),
+                      title: const Text('Câu nói trên trang chủ',
+                          style: TextStyle(fontWeight: FontWeight.w700)),
+                      subtitle: Text(
+                          '${store.dailyMessages.length} câu luân phiên mỗi ngày'),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => _editDailyMessages(context))),
+              const SizedBox(height: 14),
+              const SectionLabel('Thông báo'),
+              const SizedBox(height: 10),
+              SoftCard(
+                  child: Column(children: [
+                Text(
+                    'Bật nhóm muốn nhận và đặt giờ mặc định; từng lịch có thể chọn giờ riêng.',
+                    style:
+                        TextStyle(color: Colors.brown.shade400, fontSize: 12)),
+                _notificationSwitch(context, 'season',
+                    'Gợi ý chăm sóc theo mùa', Icons.wb_sunny_outlined),
+                _notificationSwitch(
+                    context, 'cycle', 'Nhắc chu kỳ', Icons.water_drop_outlined),
+                _notificationSwitch(context, 'anniversary', 'Kỷ niệm',
+                    Icons.celebration_outlined),
+                _notificationSwitch(context, 'health', 'Sức khỏe',
+                    Icons.health_and_safety_outlined),
+                _notificationSwitch(
+                    context, 'task', 'Việc chăm sóc', Icons.checklist),
+                const Divider(),
+                ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading:
+                        const Icon(Icons.schedule, color: Color(0xFFB85F7D)),
+                    title: const Text('Giờ nhắc mặc định'),
+                    subtitle: Text(
+                        '${store.reminderHour.toString().padLeft(2, '0')}:${store.reminderMinute.toString().padLeft(2, '0')}'),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => _editDefaultReminderTime(context)),
+                ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.calendar_month,
+                        color: Color(0xFFB85F7D)),
+                    title: const Text('Các tháng mùa mưa'),
+                    subtitle:
+                        Text(store.seasonMonths.map((m) => 'T$m').join(', ')),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => _editSeasonMonths(context)),
+              ])),
               const SizedBox(height: 14),
               const SectionLabel('Sao lưu dữ liệu'),
               const SizedBox(height: 10),
@@ -139,7 +201,7 @@ class ProfilePage extends StatelessWidget {
                     const SizedBox(height: 10),
                     const Text(kIsWeb
                         ? 'Bản web · Lưu trữ riêng trên thiết bị'
-                        : 'Phiên bản 1.0 · Lưu trữ cục bộ'),
+                        : 'Phiên bản 1.0.7 · Lưu trữ cục bộ'),
                     const Divider(height: 24),
                     ListTile(
                         contentPadding: EdgeInsets.zero,
@@ -175,26 +237,40 @@ class ProfilePage extends StatelessWidget {
         context: context,
         builder: (context) => AlertDialog(
               title: const Text('Chọn màu giao diện'),
-              content: Wrap(
-                  spacing: 14,
-                  runSpacing: 14,
-                  children: _themeColors
-                      .map((item) => Tooltip(
-                            message: item.$1,
-                            child: InkWell(
-                              onTap: () => Navigator.pop(context, item.$2),
-                              borderRadius: BorderRadius.circular(32),
-                              child: CircleAvatar(
-                                radius: 25,
-                                backgroundColor: Color(item.$2),
-                                child: store.themeColorValue == item.$2
-                                    ? const Icon(Icons.check,
-                                        color: Colors.white)
-                                    : null,
+              content: Column(mainAxisSize: MainAxisSize.min, children: [
+                Wrap(
+                    spacing: 14,
+                    runSpacing: 14,
+                    children: _themeColors
+                        .map((item) => Tooltip(
+                              message: item.$1,
+                              child: InkWell(
+                                onTap: () => Navigator.pop(context, item.$2),
+                                borderRadius: BorderRadius.circular(32),
+                                child: CircleAvatar(
+                                  radius: 25,
+                                  backgroundColor: Color(item.$2),
+                                  child: store.themeColorValue == item.$2
+                                      ? const Icon(Icons.check,
+                                          color: Colors.white)
+                                      : null,
+                                ),
                               ),
-                            ),
-                          ))
-                      .toList()),
+                            ))
+                        .toList()),
+                const SizedBox(height: 18),
+                OutlinedButton.icon(
+                    onPressed: () async {
+                      final value = await _pickAnyColor(context,
+                          store.themeColorValue, 'Tùy chỉnh màu giao diện');
+                      if (value != null && context.mounted) {
+                        await store.saveThemeColor(value);
+                        if (context.mounted) Navigator.pop(context, value);
+                      }
+                    },
+                    icon: const Icon(Icons.colorize),
+                    label: const Text('Chọn tùy ý trên dải màu')),
+              ]),
               actions: [
                 TextButton(
                     onPressed: () => Navigator.pop(context),
@@ -202,6 +278,274 @@ class ProfilePage extends StatelessWidget {
               ],
             ));
     if (selected != null) await store.saveThemeColor(selected);
+  }
+
+  Future<int?> _pickAnyColor(
+      BuildContext context, int initial, String title) async {
+    var hsv = HSVColor.fromColor(Color(initial));
+    return showDialog<int>(
+        context: context,
+        builder: (dialogContext) => StatefulBuilder(
+            builder: (context, setDialog) => AlertDialog(
+                  title: Text(title),
+                  content: SizedBox(
+                      width: 360,
+                      child: Column(mainAxisSize: MainAxisSize.min, children: [
+                        LayoutBuilder(builder: (context, constraints) {
+                          void pick(Offset point) =>
+                              setDialog(() => hsv = hsv.withHue(
+                                  (point.dx / constraints.maxWidth * 360)
+                                      .clamp(0, 360)));
+                          return GestureDetector(
+                              onPanDown: (e) => pick(e.localPosition),
+                              onPanUpdate: (e) => pick(e.localPosition),
+                              child: SizedBox(
+                                  height: 38,
+                                  child: Stack(children: [
+                                    Positioned.fill(
+                                        child: DecoratedBox(
+                                            decoration: BoxDecoration(
+                                                borderRadius:
+                                                    BorderRadius.circular(12),
+                                                gradient: const LinearGradient(
+                                                    colors: [
+                                                      Colors.red,
+                                                      Colors.yellow,
+                                                      Colors.green,
+                                                      Colors.cyan,
+                                                      Colors.blue,
+                                                      Colors.purple,
+                                                      Colors.red
+                                                    ])))),
+                                    Align(
+                                        alignment:
+                                            Alignment(hsv.hue / 180 - 1, 0),
+                                        child: Container(
+                                            width: 22,
+                                            height: 32,
+                                            decoration: BoxDecoration(
+                                                color: hsv.toColor(),
+                                                shape: BoxShape.circle,
+                                                border: Border.all(
+                                                    color: Colors.white,
+                                                    width: 3)))),
+                                  ])));
+                        }),
+                        const SizedBox(height: 12),
+                        Row(children: [
+                          const SizedBox(width: 58, child: Text('Đậm nhạt')),
+                          Expanded(
+                              child: Slider(
+                                  value: hsv.saturation,
+                                  onChanged: (v) => setDialog(
+                                      () => hsv = hsv.withSaturation(v))))
+                        ]),
+                        Row(children: [
+                          const SizedBox(width: 58, child: Text('Sáng tối')),
+                          Expanded(
+                              child: Slider(
+                                  value: hsv.value,
+                                  onChanged: (v) =>
+                                      setDialog(() => hsv = hsv.withValue(v))))
+                        ]),
+                        Container(
+                            width: double.infinity,
+                            height: 42,
+                            decoration: BoxDecoration(
+                                color: hsv.toColor(),
+                                borderRadius: BorderRadius.circular(12))),
+                      ])),
+                  actions: [
+                    TextButton(
+                        onPressed: () => Navigator.pop(dialogContext),
+                        child: const Text('Hủy')),
+                    FilledButton(
+                        onPressed: () => Navigator.pop(
+                            dialogContext, hsv.toColor().toARGB32()),
+                        child: const Text('Chọn màu')),
+                  ],
+                )));
+  }
+
+  Future<void> _editTextStyle(BuildContext context) async {
+    final result = await showDialog<({int color, String font})>(
+        context: context,
+        builder: (dialogContext) {
+          var color = store.textColorValue;
+          var font = store.fontFamily;
+          return StatefulBuilder(
+              builder: (context, setDialog) => AlertDialog(
+                    title: const Text('Màu chữ và phông chữ'),
+                    content: Column(mainAxisSize: MainAxisSize.min, children: [
+                      ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: const Text('Màu chữ'),
+                          leading: CircleAvatar(backgroundColor: Color(color)),
+                          trailing: const Icon(Icons.colorize),
+                          onTap: () async {
+                            final chosen = await _pickAnyColor(
+                                context, color, 'Chọn màu chữ');
+                            if (chosen != null) setDialog(() => color = chosen);
+                          }),
+                      DropdownButtonFormField<String>(
+                          initialValue: font,
+                          decoration:
+                              const InputDecoration(labelText: 'Phông chữ'),
+                          items: const [
+                            DropdownMenuItem(
+                                value: 'Roboto', child: Text('Roboto')),
+                            DropdownMenuItem(
+                                value: 'Noto Sans', child: Text('Noto Sans')),
+                            DropdownMenuItem(
+                                value: 'serif', child: Text('Serif')),
+                            DropdownMenuItem(
+                                value: 'sans-serif', child: Text('Sans serif')),
+                            DropdownMenuItem(
+                                value: 'monospace', child: Text('Monospace')),
+                          ],
+                          onChanged: (value) {
+                            if (value != null) setDialog(() => font = value);
+                          })
+                    ]),
+                    actions: [
+                      TextButton(
+                          onPressed: () => Navigator.pop(dialogContext),
+                          child: const Text('Hủy')),
+                      FilledButton(
+                          onPressed: () => Navigator.pop(
+                              dialogContext, (color: color, font: font)),
+                          child: const Text('Lưu'))
+                    ],
+                  ));
+        });
+    if (result != null) {
+      await store.saveTextColor(result.color);
+      await store.saveFontFamily(result.font);
+    }
+  }
+
+  Future<void> _editDailyMessages(BuildContext context) async {
+    final greeting = TextEditingController(text: store.homeGreeting);
+    final messages = store.dailyMessages
+        .map((text) => TextEditingController(text: text))
+        .toList();
+    final save = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => StatefulBuilder(
+            builder: (context, setDialog) => AlertDialog(
+                  title: const Text('Câu nói trên trang chủ'),
+                  content: SizedBox(
+                      width: 440,
+                      child: SingleChildScrollView(
+                          child: Column(children: [
+                        TextField(
+                            controller: greeting,
+                            decoration: const InputDecoration(
+                                labelText: 'Câu chào ở đầu trang')),
+                        const SizedBox(height: 12),
+                        for (var i = 0; i < messages.length; i++)
+                          Row(children: [
+                            Expanded(
+                                child: TextField(
+                                    controller: messages[i],
+                                    maxLines: 2,
+                                    decoration: InputDecoration(
+                                        labelText: 'Câu ${i + 1}'))),
+                            IconButton(
+                                tooltip: 'Xóa câu',
+                                onPressed: () => setDialog(() {
+                                      messages.removeAt(i).dispose();
+                                    }),
+                                icon: const Icon(Icons.remove_circle_outline))
+                          ]),
+                        Align(
+                            alignment: Alignment.centerLeft,
+                            child: TextButton.icon(
+                                onPressed: () => setDialog(() =>
+                                    messages.add(TextEditingController())),
+                                icon: const Icon(Icons.add),
+                                label: const Text('Thêm câu')))
+                      ]))),
+                  actions: [
+                    TextButton(
+                        onPressed: () => Navigator.pop(dialogContext, false),
+                        child: const Text('Hủy')),
+                    FilledButton(
+                        onPressed: () => Navigator.pop(dialogContext, true),
+                        child: const Text('Lưu'))
+                  ],
+                )));
+    if (save == true) {
+      await store.saveDailyContent(greeting.text,
+          messages.map((controller) => controller.text).toList());
+    }
+    greeting.dispose();
+    for (final controller in messages) {
+      controller.dispose();
+    }
+  }
+
+  Widget _notificationSwitch(
+          BuildContext context, String group, String label, IconData icon) =>
+      SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          secondary: Icon(icon, color: const Color(0xFFB85F7D)),
+          title: Text(label),
+          value: store.notificationEnabled(group),
+          onChanged: (enabled) async {
+            if (enabled &&
+                !await NotificationService.instance.requestPermission()) {
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                    content: Text('Hãy cấp quyền thông báo trong Cài đặt.')));
+              }
+              return;
+            }
+            await store.saveNotificationGroup(group, enabled);
+            await NotificationService.instance.reschedule(store);
+          });
+
+  Future<void> _editDefaultReminderTime(BuildContext context) async {
+    final picked = await showTimePicker(
+        context: context,
+        initialTime:
+            TimeOfDay(hour: store.reminderHour, minute: store.reminderMinute));
+    if (picked == null) return;
+    await store.saveReminderTime(picked.hour, picked.minute);
+    await NotificationService.instance.reschedule(store);
+  }
+
+  Future<void> _editSeasonMonths(BuildContext context) async {
+    final months = store.seasonMonths.toSet();
+    final saved = await showDialog<List<int>>(
+        context: context,
+        builder: (dialogContext) => StatefulBuilder(
+            builder: (context, setDialog) => AlertDialog(
+                  title: const Text('Các tháng mùa mưa'),
+                  content: Wrap(
+                      spacing: 4,
+                      children: List.generate(12, (i) {
+                        final month = i + 1;
+                        return FilterChip(
+                            label: Text('T$month'),
+                            selected: months.contains(month),
+                            onSelected: (selected) => setDialog(() => selected
+                                ? months.add(month)
+                                : months.remove(month)));
+                      })),
+                  actions: [
+                    TextButton(
+                        onPressed: () => Navigator.pop(dialogContext),
+                        child: const Text('Hủy')),
+                    FilledButton(
+                        onPressed: () => Navigator.pop(
+                            dialogContext, months.toList()..sort()),
+                        child: const Text('Lưu'))
+                  ],
+                )));
+    if (saved == null) return;
+    await store.saveSeasonMonths(saved);
+    await NotificationService.instance.reschedule(store);
   }
 
   static Future<void> checkForUpdate(BuildContext context,
