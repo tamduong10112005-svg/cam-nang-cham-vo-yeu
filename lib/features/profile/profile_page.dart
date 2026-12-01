@@ -199,9 +199,16 @@ class ProfilePage extends StatelessWidget {
                         'Hiểu nàng hơn – Yêu nàng đúng cách – Đồng hành trọn đời.',
                         style: TextStyle(color: Colors.brown.shade400)),
                     const SizedBox(height: 10),
-                    const Text(kIsWeb
-                        ? 'Bản web · Lưu trữ riêng trên thiết bị'
-                        : 'Phiên bản 1.0.7 · Lưu trữ cục bộ'),
+                    kIsWeb
+                        ? const Text('Bản web · Lưu trữ riêng trên thiết bị')
+                        : FutureBuilder<String>(
+                            future: AppUpdateService.currentVersion,
+                            builder: (context, snapshot) {
+                              final version = snapshot.data ?? '…';
+                              return Text(
+                                  'Phiên bản $version · Lưu trữ cục bộ');
+                            },
+                          ),
                     const Divider(height: 24),
                     ListTile(
                         contentPadding: EdgeInsets.zero,
