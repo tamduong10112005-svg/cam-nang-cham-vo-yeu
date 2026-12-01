@@ -40,11 +40,15 @@ android {
 
     buildTypes {
         release {
-            signingConfig = signingConfigs.create("playUpload") {
-                keyAlias = uploadSigning.getProperty("keyAlias")
-                keyPassword = uploadSigning.getProperty("keyPassword")
-                storeFile = uploadSigning.getProperty("storeFile")?.let { rootProject.file(it) }
-                storePassword = uploadSigning.getProperty("storePassword")
+            signingConfig = if (uploadSigning.getProperty("keyAlias") != null) {
+                signingConfigs.create("playUpload") {
+                    keyAlias = uploadSigning.getProperty("keyAlias")
+                    keyPassword = uploadSigning.getProperty("keyPassword")
+                    storeFile = uploadSigning.getProperty("storeFile")?.let { rootProject.file(it) }
+                    storePassword = uploadSigning.getProperty("storePassword")
+                }
+            } else {
+                signingConfigs.getByName("debug")
             }
         }
     }
