@@ -11,9 +11,8 @@ class HomePage extends StatelessWidget {
         animation: store,
         builder: (context, _) {
           final now = DateTime.now();
-          final next = store.cycleStart?.add(Duration(days: store.cycleLength));
-          final until =
-              next?.difference(DateTime(now.year, now.month, now.day)).inDays;
+          final next = store.nextCycleDate;
+          final until = store.daysUntilNextCycle;
           final todayTasks = store.planner.where((entry) {
             final date = entry.date;
             return !entry.done &&
@@ -105,9 +104,11 @@ class HomePage extends StatelessWidget {
                       title: 'Chu kỳ',
                       detail: until == null
                           ? 'Thêm thông tin để xem dự đoán'
-                          : until <= 0
+                          : until == 0
                               ? 'Dự kiến hôm nay · tham khảo'
-                              : 'Còn khoảng $until ngày · dự đoán tham khảo',
+                              : until == 1
+                                  ? 'Ngày mai · dự đoán tham khảo'
+                                  : 'Còn khoảng $until ngày · dự đoán tham khảo',
                       onTap: () => onOpen('cycle')),
                   const Divider(height: 22),
                   _TodayRow(

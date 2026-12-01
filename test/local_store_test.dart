@@ -37,6 +37,11 @@ void main() {
     expect(reopened.notes.single.note, 'Ít hành');
     expect(reopened.planner.single.title, 'Ngày cưới');
     expect(reopened.cycles.single.start, DateTime(2026, 11, 10));
+
+    expect(reopened.nextCycleDate, isNotNull);
+    final today = DateTime(DateTime.now().year, DateTime.now().month, DateTime.now().day);
+    expect(reopened.nextCycleDate!.isBefore(today), isFalse);
+    expect(reopened.daysUntilNextCycle, greaterThanOrEqualTo(0));
   });
 
   test('exports a backup and restores notes and planner records', () async {

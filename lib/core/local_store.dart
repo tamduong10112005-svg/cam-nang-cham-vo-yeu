@@ -264,6 +264,24 @@ class LocalStore extends ChangeNotifier {
   DateTime? get cycleStart =>
       DateTime.tryParse(_private['cycleStart'] as String? ?? '');
   int get cycleLength => (_private['cycleLength'] as num?)?.toInt() ?? 28;
+
+  DateTime? get nextCycleDate {
+    final start = cycleStart;
+    if (start == null) return null;
+    final today = DateTime(DateTime.now().year, DateTime.now().month, DateTime.now().day);
+    var next = DateTime(start.year, start.month, start.day + cycleLength);
+    while (next.isBefore(today)) {
+      next = DateTime(next.year, next.month, next.day + cycleLength);
+    }
+    return next;
+  }
+
+  int? get daysUntilNextCycle {
+    final next = nextCycleDate;
+    if (next == null) return null;
+    final today = DateTime(DateTime.now().year, DateTime.now().month, DateTime.now().day);
+    return next.difference(today).inDays;
+  }
   String get nickname => _private['nickname'] as String? ?? '';
   int get themeColorValue =>
       (_private['themeColor'] as num?)?.toInt() ?? 0xFFB85F7D;

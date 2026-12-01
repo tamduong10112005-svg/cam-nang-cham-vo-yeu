@@ -20,6 +20,7 @@ class _NotebookPageState extends State<NotebookPage> {
   final _search = TextEditingController();
   final _categories = const [
     'Tất cả',
+    'Yêu thích',
     'Món ăn',
     'Địa điểm',
     'Sở thích',
@@ -38,7 +39,11 @@ class _NotebookPageState extends State<NotebookPage> {
         final q = _query.trim().toLowerCase();
         final entries = widget.store.notes
             .where((e) =>
-                (_category == 'Tất cả' || e.category == _category) &&
+                (_category == 'Tất cả'
+                    ? true
+                    : _category == 'Yêu thích'
+                        ? e.favorite
+                        : e.category == _category) &&
                 (q.isEmpty ||
                     '${e.title} ${e.note} ${e.category} ${e.locationAddress} ${e.locationUrl}'
                         .toLowerCase()
@@ -252,7 +257,11 @@ class _NotebookPageState extends State<NotebookPage> {
             ? entry!.locationAddress
             : (entry?.category == 'Địa điểm' ? entry?.note ?? '' : ''));
     final locationUrl = TextEditingController(text: entry?.locationUrl ?? '');
-    var category = entry?.category ?? 'Món ăn';
+    var category = (entry != null &&
+            const ['Món ăn', 'Địa điểm', 'Sở thích', 'Nhật ký']
+                .contains(entry.category))
+        ? entry.category
+        : (entry?.category == 'Khác' ? 'Khác' : 'Món ăn');
     var imagePath = entry?.imagePath;
     final saved = await showModalBottomSheet<bool>(
         context: context,
@@ -282,7 +291,8 @@ class _NotebookPageState extends State<NotebookPage> {
                               'Món ăn',
                               'Địa điểm',
                               'Sở thích',
-                              'Nhật ký'
+                              'Nhật ký',
+                              'Khác'
                             ]
                                 .map((v) =>
                                     DropdownMenuItem(value: v, child: Text(v)))

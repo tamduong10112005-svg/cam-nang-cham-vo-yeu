@@ -11,11 +11,15 @@ class CyclePage extends StatelessWidget {
       animation: store,
       builder: (context, _) {
         final start = store.cycleStart;
-        final next = start?.add(Duration(days: store.cycleLength));
-        final today = DateTime.now();
-        final days = next
-            ?.difference(DateTime(today.year, today.month, today.day))
-            .inDays;
+        final next = store.nextCycleDate;
+        final days = store.daysUntilNextCycle;
+        final cycleStatusText = next == null
+            ? 'Chưa có dữ liệu chu kỳ'
+            : (days == 0
+                ? 'Dự kiến hôm nay · tham khảo'
+                : (days == 1
+                    ? 'Ngày mai · dự đoán tham khảo'
+                    : 'Khoảng $days ngày nữa'));
         return ListView(
             padding: const EdgeInsets.fromLTRB(20, 14, 20, 28),
             children: [
@@ -35,12 +39,7 @@ class CyclePage extends StatelessWidget {
                               color: Colors.brown.shade500, fontSize: 13))
                     ]),
                     const SizedBox(height: 18),
-                    Text(
-                        next == null
-                            ? 'Chưa có dữ liệu chu kỳ'
-                            : (days! <= 0
-                                ? 'Kỳ tiếp theo dự kiến'
-                                : 'Khoảng $days ngày nữa'),
+                    Text(cycleStatusText,
                         style: const TextStyle(
                             fontWeight: FontWeight.w800, fontSize: 20)),
                     if (next != null) ...[
@@ -50,6 +49,31 @@ class CyclePage extends StatelessWidget {
                               fontSize: 16,
                               color: Color(0xFFB85F7D),
                               fontWeight: FontWeight.w700))
+                    ],
+                    if (days != null && days <= 3) ...[
+                      const SizedBox(height: 12),
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFFF1F5),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Icon(Icons.favorite, color: Color(0xFFB85F7D), size: 18),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                days == 0
+                                    ? 'Hôm nay dự kiến đến kỳ. Hãy chuẩn bị sẵn trà gừng ấm, nước ấm, túi chườm và luôn dịu dàng chia sẻ việc nhà với nàng.'
+                                    : 'Sắp tới kỳ chu kỳ của nàng (còn $days ngày). Hãy quan tâm nàng hơn, chuẩn bị sẵn đồ ngọt nàng thích và nhắc nàng nghỉ ngơi sớm.',
+                                style: TextStyle(height: 1.4, color: Colors.brown.shade700, fontSize: 13),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ],
                     const SizedBox(height: 18),
                     Wrap(spacing: 8, children: [

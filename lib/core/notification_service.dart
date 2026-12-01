@@ -92,10 +92,8 @@ class NotificationService {
       );
     }
     final now = tz.TZDateTime.now(tz.local);
-    if (store.notificationEnabled('cycle') && store.cycleStart != null) {
-      final predicted = store.cycleStart!
-          .add(Duration(days: store.cycleLength))
-          .subtract(const Duration(days: 1));
+    if (store.notificationEnabled('cycle') && store.nextCycleDate != null) {
+      final predicted = store.nextCycleDate!.subtract(const Duration(days: 1));
       final cycleNotice = tz.TZDateTime(
           tz.local,
           predicted.year,
@@ -242,10 +240,8 @@ class NotificationService {
           () => _rescheduleWeb(store));
     }
 
-    if (store.notificationEnabled('cycle') && store.cycleStart != null) {
-      final predicted = store.cycleStart!
-          .add(Duration(days: store.cycleLength))
-          .subtract(const Duration(days: 1));
+    if (store.notificationEnabled('cycle') && store.nextCycleDate != null) {
+      final predicted = store.nextCycleDate!.subtract(const Duration(days: 1));
       final cycleNotice = DateTime(predicted.year, predicted.month,
           predicted.day, store.reminderHour, store.reminderMinute);
       if (cycleNotice.isAfter(now)) {
