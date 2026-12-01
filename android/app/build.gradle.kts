@@ -40,11 +40,12 @@ android {
 
     buildTypes {
         release {
-            signingConfig = if (uploadSigning.getProperty("keyAlias") != null) {
+            val keystoreFile = uploadSigning.getProperty("storeFile")?.let { rootProject.file(it) }
+            signingConfig = if (keystoreFile != null && keystoreFile.exists() && uploadSigning.getProperty("keyAlias") != null) {
                 signingConfigs.create("playUpload") {
                     keyAlias = uploadSigning.getProperty("keyAlias")
                     keyPassword = uploadSigning.getProperty("keyPassword")
-                    storeFile = uploadSigning.getProperty("storeFile")?.let { rootProject.file(it) }
+                    storeFile = keystoreFile
                     storePassword = uploadSigning.getProperty("storePassword")
                 }
             } else {
