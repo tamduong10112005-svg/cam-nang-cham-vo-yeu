@@ -13,9 +13,8 @@ val uploadSigning = Properties().apply {
 
 android {
     namespace = "vn.camnangchamvoyeu"
-    compileSdk = 37
+    compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
-
 
     compileOptions {
         isCoreLibraryDesugaringEnabled = true
@@ -24,33 +23,34 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
         applicationId = "vn.camnangchamvoyeu"
-        // You can update the following values to match your application needs.
-        // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
-        // Uses the version code from pubspec.yaml. When using split APKs, 1000 * ABI_VERSION
-        // is added automatically by Flutter. (https://developer.android.com/studio/build/configure-apk-splits#configure-APK-versions)
-        // You can force using the value of versionCode by specifying the `-P force-version-code-ignoring-abi=true`
-        // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        create("release") {
+            val keyFile = uploadSigning.getProperty("storeFile")?.let { rootProject.file(it) }
+            if (keyFile != null && keyFile.exists() && uploadSigning.getProperty("keyAlias") != null) {
+                keyAlias = uploadSigning.getProperty("keyAlias")
+                keyPassword = uploadSigning.getProperty("keyPassword")
+                storeFile = keyFile
+                storePassword = uploadSigning.getProperty("storePassword")
+            } else {
+                val debugSigning = getByName("debug")
+                keyAlias = debugSigning.keyAlias
+                keyPassword = debugSigning.keyPassword
+                storeFile = debugSigning.storeFile
+                storePassword = debugSigning.storePassword
+            }
+        }
+    }
+
     buildTypes {
         release {
-            val keystoreFile = uploadSigning.getProperty("storeFile")?.let { rootProject.file(it) }
-            signingConfig = if (keystoreFile != null && keystoreFile.exists() && uploadSigning.getProperty("keyAlias") != null) {
-                signingConfigs.create("playUpload") {
-                    keyAlias = uploadSigning.getProperty("keyAlias")
-                    keyPassword = uploadSigning.getProperty("keyPassword")
-                    storeFile = keystoreFile
-                    storePassword = uploadSigning.getProperty("storePassword")
-                }
-            } else {
-                signingConfigs.getByName("debug")
-            }
+            signingConfig = signingConfigs.getByName("release")
         }
     }
 }
@@ -68,6 +68,3 @@ kotlin {
 flutter {
     source = "../.."
 }
-
-
-
