@@ -30,27 +30,20 @@ android {
         versionName = flutter.versionName
     }
 
-    signingConfigs {
-        create("release") {
-            val keyFile = uploadSigning.getProperty("storeFile")?.let { rootProject.file(it) }
-            if (keyFile != null && keyFile.exists() && uploadSigning.getProperty("keyAlias") != null) {
-                keyAlias = uploadSigning.getProperty("keyAlias")
-                keyPassword = uploadSigning.getProperty("keyPassword")
-                storeFile = keyFile
-                storePassword = uploadSigning.getProperty("storePassword")
-            } else {
-                val debugSigning = getByName("debug")
-                keyAlias = debugSigning.keyAlias
-                keyPassword = debugSigning.keyPassword
-                storeFile = debugSigning.storeFile
-                storePassword = debugSigning.storePassword
-            }
-        }
-    }
-
     buildTypes {
         release {
-            signingConfig = signingConfigs.getByName("release")
+            val keystorePath = uploadSigning.getProperty("storeFile")
+            val keystoreFile = if (keystorePath != null) rootProject.file(keystorePath) else null
+            if (keystoreFile != null && keystoreFile.exists() && uploadSigning.getProperty("keyAlias") != null) {
+                signingConfig = signingConfigs.create("playUpload") {
+                    keyAlias = uploadSigning.getProperty("keyAlias")
+                    keyPassword = uploadSigning.getProperty("keyPassword")
+                    storeFile = keystoreFile
+                    storePassword = uploadSigning.getProperty("storePassword")
+                }
+            } else {
+                signingConfig = signingConfigs.getByName("debug")
+            }
         }
     }
 }

@@ -74,8 +74,11 @@ jobs:
           fi
           exit 0
 
+      - name: Fetch dependencies
+        run: flutter pub get
+
       - name: Build signed APK
-        run: flutter build apk --release --dart-define=UPDATE_REPOSITORY=${{ github.repository }}
+        run: flutter build apk --release --verbose --dart-define=UPDATE_REPOSITORY=${{ github.repository }}
 
       - name: Publish GitHub Release
         env:
