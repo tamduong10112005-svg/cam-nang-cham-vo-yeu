@@ -21,11 +21,15 @@ jobs:
         with:
           ref: ${{ inputs.release_tag }}
 
+      # AGP 9.x ships a lint engine compiled against Java 21 APIs
+      # (List.removeLast(), SequencedCollection). Running the release
+      # build on JDK 17 crashes :image_picker_android:lintVitalAnalyzeRelease
+      # with NoSuchMethodError. Keep this at 21+.
       - name: Install Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'
 
       - name: Install Flutter
         uses: subosito/flutter-action@v2
