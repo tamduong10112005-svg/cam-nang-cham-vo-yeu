@@ -13,6 +13,10 @@ import '../../shared/widgets.dart';
 class ProfilePage extends StatelessWidget {
   const ProfilePage({super.key, required this.store});
   final LocalStore store;
+
+  /// Đọc versionName thật từ hệ điều hành một lần duy nhất.
+  /// Không hardcode để bản cài luôn hiển thị đúng phiên bản.
+  static final Future<String> _versionName = AppUpdateService.currentVersion;
   static const _themeColors = <(String, int)>[
     ('Hồng', 0xFFB85F7D),
     ('Tím', 0xFF8156C5),
@@ -199,9 +203,23 @@ class ProfilePage extends StatelessWidget {
                         'Hiểu nàng hơn – Yêu nàng đúng cách – Đồng hành trọn đời.',
                         style: TextStyle(color: Colors.brown.shade400)),
                     const SizedBox(height: 10),
-                    const Text(kIsWeb
-                        ? 'Bản web · Lưu trữ riêng trên thiết bị'
-                        : 'Phiên bản 1.0.7 · Lưu trữ cục bộ'),
+                    if (kIsWeb)
+                      const Text('Bản web · Lưu trữ riêng trên thiết bị')
+                    else
+                      FutureBuilder<String>(
+                          future: _versionName,
+                          builder: (context, snapshot) {
+                            if (snapshot.hasError) {
+                              return const Text(
+                                  'Không đọc được phiên bản · Lưu trữ cục bộ');
+                            }
+                            final version = snapshot.data;
+                            if (version == null || version.isEmpty) {
+                              return const Text(
+                                  'Đang đọc phiên bản… · Lưu trữ cục bộ');
+                            }
+                            return Text('Phiên bản $version · Lưu trữ cục bộ');
+                          }),
                     const Divider(height: 24),
                     ListTile(
                         contentPadding: EdgeInsets.zero,
