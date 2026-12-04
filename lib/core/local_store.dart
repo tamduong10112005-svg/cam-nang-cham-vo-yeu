@@ -405,6 +405,18 @@ class OutingTrip {
       sequence: (json['sequence'] as num?)?.toInt());
 }
 
+/// Bóc tiền tố `enc1:` của dữ liệu mã hóa và trả về 3 phần base64
+/// (nonce, cipherText, mac); trả về danh sách rỗng nếu chuỗi chưa mã hóa.
+@visibleForTesting
+List<String> splitEncryptedPayload(String encoded) {
+  if (!encoded.startsWith('enc1:')) return const [];
+  final parts = encoded.substring(5).split(':');
+  if (parts.length != 3) {
+    throw const FormatException('Dữ liệu mã hóa không hợp lệ.');
+  }
+  return parts;
+}
+
 class LocalStore extends ChangeNotifier {
   static const _notesKey = 'notes.v1',
       _plannerKey = 'planner.v1',
@@ -427,6 +439,7 @@ class LocalStore extends ChangeNotifier {
   late SharedPreferences _prefs;
   late SecretKey _dataKey;
   Map<String, dynamic> _private = {};
+  final Set<String> _decodeFailures = {};
   List<NoteEntry> _notes = [];
   List<PlannerEntry> _planner = [];
   List<OutingStop> _outings = [];
@@ -439,6 +452,9 @@ class LocalStore extends ChangeNotifier {
   List<OutingTrip> get outingTrips => List.unmodifiable(_outingTrips);
   List<CycleLog> get cycles => List.unmodifiable(_cycles);
   List<AlarmEntry> get alarms => List.unmodifiable(_alarms);
+
+  /// Khóa dữ liệu không đọc được ở lần khởi tạo gần nhất; rỗng nghĩa là sạch.
+  Set<String> get decodeFailures => Set.unmodifiable(_decodeFailures);
   String get alarmSound => _private['alarmSound'] as String? ?? 'alarm_gentle';
   int get alarmVolume => (_private['alarmVolume'] as num?)?.toInt() ?? 70;
   DateTime? get cycleStart =>
@@ -551,10 +567,12 @@ class LocalStore extends ChangeNotifier {
     await _prefs.remove(_cycleLengthKey);
     await _prefs.remove(_nicknameKey);
     await _savePrivate();
-    _notes = await _decodeList(_notesKey, NoteEntry.fromJson);
-    _planner = await _decodeList(_plannerKey, PlannerEntry.fromJson);
-    _outings = await _decodeList(_outingsKey, OutingStop.fromJson);
-    _outingTrips = await _decodeList(_outingTripsKey, OutingTrip.fromJson);
+    _notes = (await _decodeList(_notesKey, NoteEntry.fromJson)) ?? _notes;
+    _planner =
+        (await _decodeList(_plannerKey, PlannerEntry.fromJson)) ?? _planner;
+    _outings = (await _decodeList(_outingsKey, OutingStop.fromJson)) ?? _outings;
+    _outingTrips =
+        (await _decodeList(_outingTripsKey, OutingTrip.fromJson)) ?? _outingTrips;
     if (_outingTrips.isEmpty && _outings.isNotEmpty) {
       const legacyId = 'legacy-outing-plan';
       _outingTrips = const [OutingTrip(id: legacyId, name: 'Chuyến đi đã lưu')];
@@ -574,8 +592,8 @@ class LocalStore extends ChangeNotifier {
       await _saveList(_outingTripsKey, _outingTrips, (e) => e.toJson());
       await _saveList(_outingsKey, _outings, (e) => e.toJson());
     }
-    _cycles = await _decodeList(_cyclesKey, CycleLog.fromJson);
-    _alarms = await _decodeList(_alarmsKey, AlarmEntry.fromJson);
+    _cycles = (await _decodeList(_cyclesKey, CycleLog.fromJson)) ?? _cycles;
+    _alarms = (await _decodeList(_alarmsKey, AlarmEntry.fromJson)) ?? _alarms;
     if (_cycles.isEmpty && cycleStart != null) {
       _cycles = [
         CycleLog(
@@ -592,11 +610,8 @@ class LocalStore extends ChangeNotifier {
   }
 
   Future<String> _decrypt(String encoded) async {
-    if (!encoded.startsWith('enc1:')) return encoded;
-    final parts = encoded.substring(5).split(':');
-    if (parts.length != 3) {
-      throw const FormatException('Dữ liệu mã hóa không hợp lệ.');
-    }
+    final parts = splitEncryptedPayload(encoded);
+    if (parts.isEmpty) return encoded;
     final box = SecretBox(base64Decode(parts[1]),
         nonce: base64Decode(parts[0]), mac: Mac(base64Decode(parts[2])));
     return _cipher.decryptString(box, secretKey: _dataKey);
@@ -607,7 +622,7 @@ class LocalStore extends ChangeNotifier {
     return raw == null ? null : _decrypt(raw);
   }
 
-  Future<List<T>> _decodeList<T>(
+  Future<List<T>?> _decodeList<T>(
       String key, T Function(Map<String, dynamic>) parse) async {
     final raw = _prefs.getString(key);
     if (raw == null) return [];
@@ -618,8 +633,11 @@ class LocalStore extends ChangeNotifier {
           .toList();
       if (!raw.startsWith('enc1:')) await _writeEncryptedPreference(key, clear);
       return items;
-    } on Exception {
-      return [];
+    } catch (error) {
+      // Không xóa dữ liệu đã lưu: chỉ ghi nhận lỗi để giao diện báo người dùng.
+      _decodeFailures.add(key);
+      debugPrint('Không đọc được dữ liệu $key: $error');
+      return null;
     }
   }
 
@@ -997,122 +1015,230 @@ class LocalStore extends ChangeNotifier {
     };
   }
 
+  /// Khôi phục bản sao lưu theo hướng "kiểm tra trước, ghi sau".
+  ///
+  /// Toàn bộ JSON được đọc và giải mã trong bộ nhớ trước khi dữ liệu cũ bị
+  /// thay đổi. Nếu bất kỳ mục nào hỏng, dữ liệu cũ được giữ nguyên và lỗi
+  /// được ném ra cho giao diện báo.
   Future<void> importData(Map<String, dynamic> data) async {
     if (data['format'] != 'love-care-backup-v1') {
       throw const FormatException('Tệp sao lưu không đúng định dạng.');
     }
-    List<T> read<T>(String key, T Function(Map<String, dynamic>) parser) =>
-        ((data[key] as List?) ?? [])
-            .map((e) => parser(Map<String, dynamic>.from(e as Map)))
-            .toList();
-    for (final note in _notes) {
-      if (note.imagePath != null) await deleteImage(note.imagePath!);
-    }
-    for (final stop in _outings) {
-      if (stop.imagePath != null) await deleteImage(stop.imagePath!);
-    }
-    final noteData = (data['notes'] as List? ?? [])
-        .map((e) => Map<String, dynamic>.from(e as Map))
-        .toList();
-    _notes = [];
-    for (final item in noteData) {
-      final imageBytes = item.remove('imageBytes') as String?;
-      var note = NoteEntry.fromJson(item);
-      if (imageBytes != null) {
-        note = NoteEntry(
-          id: note.id,
-          title: note.title,
-          category: note.category,
-          note: note.note,
-          favorite: note.favorite,
-          imagePath: await saveImageBytes(base64Decode(imageBytes)),
-        );
+
+    List<Map<String, dynamic>> readRaw(String key) {
+      final raw = data[key];
+      if (raw == null) return [];
+      if (raw is! List) {
+        throw const FormatException('Tệp sao lưu không đúng định dạng.');
       }
-      _notes.add(note);
+      final items = <Map<String, dynamic>>[];
+      for (final item in raw) {
+        if (item is! Map) {
+          throw const FormatException('Tệp sao lưu không đúng định dạng.');
+        }
+        items.add(Map<String, dynamic>.from(item));
+      }
+      return items;
     }
-    _planner = read('planner', PlannerEntry.fromJson);
-    _outings = [];
-    for (final raw in (data['outings'] as List? ?? [])) {
-      final item = Map<String, dynamic>.from(raw as Map);
-      final imageBytes = item.remove('imageBytes') as String?;
-      var stop = OutingStop.fromJson(item);
-      if (imageBytes != null) {
-        stop = OutingStop(
+
+    List<int>? decodeImage(Object? value) {
+      if (value == null) return null;
+      if (value is! String) {
+        throw const FormatException('Ảnh trong bản sao lưu không hợp lệ.');
+      }
+      try {
+        return base64Decode(value);
+      } on FormatException {
+        throw const FormatException('Ảnh trong bản sao lưu không hợp lệ.');
+      }
+    }
+
+    // 1. Đọc và kiểm tra mọi danh sách trong bộ nhớ, không chạm dữ liệu cũ.
+    final noteImages = <String, List<int>>{};
+    final notes = <NoteEntry>[];
+    for (final item in readRaw('notes')) {
+      final bytes = decodeImage(item.remove('imageBytes'));
+      final parsed = NoteEntry.fromJson(item);
+      if (bytes != null) noteImages[parsed.id] = bytes;
+      notes.add(parsed);
+    }
+
+    final outingImages = <String, List<int>>{};
+    final outings = <OutingStop>[];
+    for (final item in readRaw('outings')) {
+      final bytes = decodeImage(item.remove('imageBytes'));
+      final parsed = OutingStop.fromJson(item);
+      if (bytes != null) outingImages[parsed.id] = bytes;
+      outings.add(parsed);
+    }
+
+    final planner = readRaw('planner').map(PlannerEntry.fromJson).toList();
+    var trips = readRaw('outingTrips').map(OutingTrip.fromJson).toList();
+    final cycles = readRaw('cycles').map(CycleLog.fromJson).toList();
+    final alarms = readRaw('alarms').map(AlarmEntry.fromJson).toList();
+
+    final settings = data['settings'] is Map
+        ? Map<String, dynamic>.from(data['settings'] as Map)
+        : <String, dynamic>{};
+    final privateSettings = <String, dynamic>{
+      'cycleStart': settings['cycleStart'] is String
+          ? settings['cycleStart'] as String
+          : null,
+      'cycleLength': settings['cycleLength'] is num
+          ? (settings['cycleLength'] as num).toInt()
+          : 28,
+      'nickname':
+          settings['nickname'] is String ? settings['nickname'] as String : '',
+      'themeColor': settings['themeColor'] is num
+          ? (settings['themeColor'] as num).toInt()
+          : 0xFFB85F7D,
+      'textColor': settings['textColor'] is num
+          ? (settings['textColor'] as num).toInt()
+          : 0xFF342630,
+      'fontFamily': settings['fontFamily'] is String
+          ? settings['fontFamily'] as String
+          : 'Roboto',
+      'homeGreeting': settings['homeGreeting'] is String
+          ? settings['homeGreeting'] as String
+          : 'Hôm nay yêu nàng nhé',
+      'dailyMessages': settings['dailyMessages'] is List
+          ? settings['dailyMessages'] as List
+          : defaultDailyMessages,
+      'alarmSound': settings['alarmSound'] is String
+          ? settings['alarmSound'] as String
+          : 'alarm_gentle',
+      'alarmVolume': settings['alarmVolume'] is num
+          ? (settings['alarmVolume'] as num).toInt()
+          : 70
+    };
+    final seasonMonths = settings['seasonMonths'] is List
+        ? (settings['seasonMonths'] as List)
+            .whereType<num>()
+            .map((month) => month.toInt())
+            .toList()
+        : null;
+    final notificationSettings = settings['notificationSettings'] is Map
+        ? Map<String, dynamic>.from(settings['notificationSettings'] as Map)
+        : <String, dynamic>{};
+
+    // Bản sao lưu cũ chưa có danh sách kế hoạch đi chơi.
+    if (trips.isEmpty && outings.isNotEmpty) {
+      const legacyId = 'legacy-outing-plan';
+      trips = [const OutingTrip(id: legacyId, name: 'Chuyến đi đã lưu')];
+      for (var index = 0; index < outings.length; index++) {
+        final stop = outings[index];
+        outings[index] = OutingStop(
           id: stop.id,
-          tripId: stop.tripId,
+          tripId: stop.tripId.isEmpty ? legacyId : stop.tripId,
           timeRange: stop.timeRange,
           place: stop.place,
           note: stop.note,
           address: stop.address,
           link: stop.link,
-          imagePath: await saveImageBytes(base64Decode(imageBytes)),
+          imagePath: stop.imagePath,
           cost: stop.cost,
           sequence: stop.sequence,
         );
       }
-      _outings.add(stop);
     }
-    _outingTrips = read('outingTrips', OutingTrip.fromJson);
-    if (_outingTrips.isEmpty && _outings.isNotEmpty) {
-      const legacyId = 'legacy-outing-plan';
-      _outingTrips = const [OutingTrip(id: legacyId, name: 'Chuyến đi đã lưu')];
-      _outings = _outings
-          .map((stop) => OutingStop(
+
+    // 2. Ghi dữ liệu mới; lỗi giữa chừng thì trả lại toàn bộ trạng thái cũ.
+    final oldNotes = _notes;
+    final oldPlanner = _planner;
+    final oldOutings = _outings;
+    final oldTrips = _outingTrips;
+    final oldCycles = _cycles;
+    final oldAlarms = _alarms;
+    final oldPrivate = _private;
+    try {
+      final restoredNotes = <NoteEntry>[];
+      for (final note in notes) {
+        final bytes = noteImages[note.id];
+        restoredNotes.add(bytes == null
+            ? note
+            : NoteEntry(
+                id: note.id,
+                title: note.title,
+                category: note.category,
+                note: note.note,
+                locationAddress: note.locationAddress,
+                locationUrl: note.locationUrl,
+                favorite: note.favorite,
+                imagePath: await saveImageBytes(bytes)));
+      }
+      final restoredOutings = <OutingStop>[];
+      for (final stop in outings) {
+        final bytes = outingImages[stop.id];
+        restoredOutings.add(bytes == null
+            ? stop
+            : OutingStop(
                 id: stop.id,
-                tripId: stop.tripId.isEmpty ? legacyId : stop.tripId,
+                tripId: stop.tripId,
                 timeRange: stop.timeRange,
                 place: stop.place,
                 note: stop.note,
                 address: stop.address,
                 link: stop.link,
-                imagePath: stop.imagePath,
+                imagePath: await saveImageBytes(bytes),
                 cost: stop.cost,
-              ))
-          .toList();
-    }
-    _cycles = read('cycles', CycleLog.fromJson);
-    _alarms = read('alarms', AlarmEntry.fromJson);
-    final settings =
-        Map<String, dynamic>.from((data['settings'] as Map?) ?? {});
-    _private = {
-      'cycleStart': settings['cycleStart'],
-      'cycleLength': (settings['cycleLength'] as num?)?.toInt() ?? 28,
-      'nickname': settings['nickname'] as String? ?? '',
-      'themeColor': (settings['themeColor'] as num?)?.toInt() ?? 0xFFB85F7D,
-      'textColor': (settings['textColor'] as num?)?.toInt() ?? 0xFF342630,
-      'fontFamily': settings['fontFamily'] as String? ?? 'Roboto',
-      'homeGreeting':
-          settings['homeGreeting'] as String? ?? 'Hôm nay yêu nàng nhé',
-      'dailyMessages':
-          settings['dailyMessages'] as List? ?? defaultDailyMessages,
-      'alarmSound': settings['alarmSound'] as String? ?? 'alarm_gentle',
-      'alarmVolume': (settings['alarmVolume'] as num?)?.toInt() ?? 70
-    };
-    await _saveList(_notesKey, _notes, (e) => e.toJson());
-    await _saveList(_plannerKey, _planner, (e) => e.toJson());
-    await _saveList(_outingsKey, _outings, (e) => e.toJson());
-    await _saveList(_outingTripsKey, _outingTrips, (e) => e.toJson());
-    await _saveList(_cyclesKey, _cycles, (e) => e.toJson());
-    await _saveList(_alarmsKey, _alarms, (e) => e.toJson());
-    await _savePrivate();
-    final months = (settings['seasonMonths'] as List?)
-        ?.map((e) => (e as num).toInt().toString())
-        .toList();
-    if (months != null) await _prefs.setStringList(_seasonKey, months);
-    final notificationSettings = Map<String, dynamic>.from(
-        settings['notificationSettings'] as Map? ?? {});
-    for (final group in _notificationGroups) {
-      if (notificationSettings[group] is bool) {
-        await _prefs.setBool(
-            'notifications.$group.v1', notificationSettings[group] as bool);
+                sequence: stop.sequence));
       }
+      _notes = restoredNotes;
+      _planner = planner;
+      _outings = restoredOutings;
+      _outingTrips = trips;
+      _cycles = cycles;
+      _alarms = alarms;
+      _private = privateSettings;
+      await _saveList(_notesKey, _notes, (e) => e.toJson());
+      await _saveList(_plannerKey, _planner, (e) => e.toJson());
+      await _saveList(_outingsKey, _outings, (e) => e.toJson());
+      await _saveList(_outingTripsKey, _outingTrips, (e) => e.toJson());
+      await _saveList(_cyclesKey, _cycles, (e) => e.toJson());
+      await _saveList(_alarmsKey, _alarms, (e) => e.toJson());
+      await _savePrivate();
+      if (seasonMonths != null) {
+        await _prefs.setStringList(
+            _seasonKey, seasonMonths.map((month) => month.toString()).toList());
+      }
+      for (final group in _notificationGroups) {
+        if (notificationSettings[group] is bool) {
+          await _prefs.setBool('notifications.$group.v1',
+              notificationSettings[group] as bool);
+        }
+      }
+      await _prefs.setBool(_reminderKey,
+          settings['remindersEnabled'] is bool
+              ? settings['remindersEnabled'] as bool
+              : false);
+      await _prefs.setInt(
+          _reminderTimeKey,
+          settings['reminderHour'] is num
+              ? (settings['reminderHour'] as num).toInt()
+              : 20);
+      await _prefs.setInt(
+          'reminders.minute.v1',
+          settings['reminderMinute'] is num
+              ? (settings['reminderMinute'] as num).toInt()
+              : 0);
+    } catch (error) {
+      _notes = oldNotes;
+      _planner = oldPlanner;
+      _outings = oldOutings;
+      _outingTrips = oldTrips;
+      _cycles = oldCycles;
+      _alarms = oldAlarms;
+      _private = oldPrivate;
+      rethrow;
     }
-    await _prefs.setBool(
-        _reminderKey, settings['remindersEnabled'] as bool? ?? false);
-    await _prefs.setInt(
-        _reminderTimeKey, (settings['reminderHour'] as num?)?.toInt() ?? 20);
-    await _prefs.setInt('reminders.minute.v1',
-        (settings['reminderMinute'] as num?)?.toInt() ?? 0);
+
+    // 3. Chỉ xóa ảnh cũ sau khi dữ liệu mới đã ghi thành công.
+    for (final note in oldNotes) {
+      if (note.imagePath != null) await deleteImage(note.imagePath!);
+    }
+    for (final stop in oldOutings) {
+      if (stop.imagePath != null) await deleteImage(stop.imagePath!);
+    }
     notifyListeners();
   }
 
@@ -1130,8 +1256,15 @@ class LocalStore extends ChangeNotifier {
     _cycles = [];
     _alarms = [];
     _private = {};
+    _decodeFailures.clear();
     await _prefs.clear();
     await _secureStorage.delete(key: _privateKey);
+    // Xóa cả khóa mã hóa, rồi tạo khóa mới ngay để phiên hiện tại vẫn ghi được.
+    await _secureStorage.delete(key: _secureKeyName);
+    final generated = await _cipher.newSecretKey();
+    final keyText = base64Encode(await generated.extractBytes());
+    await _secureStorage.write(key: _secureKeyName, value: keyText);
+    _dataKey = SecretKey(base64Decode(keyText));
     notifyListeners();
   }
 }

@@ -77,7 +77,13 @@ class _MainShellState extends State<MainShell> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) ProfilePage.checkForUpdate(context, automatic: true);
+      if (!mounted) return;
+      if (widget.store.decodeFailures.isNotEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text(
+                'Dữ liệu một phần không đọc được, đã giữ dữ liệu đang có.')));
+      }
+      ProfilePage.checkForUpdate(context, automatic: true);
     });
   }
 

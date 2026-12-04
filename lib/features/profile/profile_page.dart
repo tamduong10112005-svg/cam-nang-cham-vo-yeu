@@ -8,6 +8,7 @@ import '../../core/app_update_service.dart';
 import '../../core/backup_share.dart';
 import '../../core/local_store.dart';
 import '../../core/notification_service.dart';
+import '../../core/safety_backup.dart';
 import '../../core/security.dart';
 import '../../shared/widgets.dart';
 
@@ -702,16 +703,19 @@ class ProfilePage extends StatelessWidget {
     }
   }
 
-  Future<void> _showPrivacyPolicy(BuildContext context) => showDialog<void>(
-      context: context,
-      builder: (context) => AlertDialog(
-            title: const Text('Quyền riêng tư'),
-            content: const SizedBox(
-                width: 440,
-                height: 480,
-                child: SingleChildScrollView(
-                    child: Text(
-                        '''Cẩm nang chăm vợ yêu lưu thông tin bạn nhập trên thiết bị này, gồm biệt danh, ghi chú, ảnh, kế hoạch và dữ liệu chu kỳ. Hồ sơ, ghi chú, lịch và cài đặt riêng tư được mã hóa trên thiết bị. Ảnh nằm trong vùng lưu trữ riêng của ứng dụng nhưng chưa được mã hóa riêng.
+  Future<void> _showPrivacyPolicy(BuildContext context) {
+    const storage = kIsWeb
+        ? 'Bản web (PWA) lưu dữ liệu trong bộ nhớ của trình duyệt trên thiết bị. Danh sách ghi chú, lịch và cài đặt được mã hóa AES-GCM; khóa mã hóa cũng nằm trên thiết bị. Ảnh được nhúng dạng dữ liệu nền trong bộ nhớ trình duyệt và không được mã hóa riêng.'
+        : 'Trên Android, danh sách ghi chú, lịch, báo thức và cài đặt riêng tư được mã hóa AES-GCM; khóa mã hóa lưu trong kho bảo mật của hệ điều hành. Ảnh lưu trong vùng riêng của ứng dụng nhưng chưa được mã hóa riêng.';
+    return showDialog<void>(
+        context: context,
+        builder: (context) => AlertDialog(
+              title: const Text('Quyền riêng tư'),
+              content: const SizedBox(
+                  width: 440,
+                  height: 480,
+                  child: SingleChildScrollView(
+                      child: Text('''Cẩm nang chăm vợ yêu lưu thông tin bạn nhập trên thiết bị này, gồm biệt danh, ghi chú, ảnh, kế hoạch, báo thức và dữ liệu chu kỳ. $storage
 
 Ứng dụng không gửi dữ liệu lên máy chủ, không dùng quảng cáo, phân tích theo dõi hoặc AI. Ứng dụng không đọc dữ liệu sức khỏe từ Health Connect. Xác thực vân tay/khuôn mặt do hệ điều hành xử lý; ứng dụng chỉ nhận kết quả xác thực.
 
@@ -722,12 +726,13 @@ Khi mở địa điểm, địa chỉ hoặc link bạn chọn được chuyển
 Thông báo lịch có thể hiển thị tiêu đề và ghi chú bạn đã nhập trên màn hình khóa, tùy cài đặt thiết bị. Tắt hiển thị nội dung trong cài đặt thông báo của Android nếu bạn muốn ẩn.
 
 Bạn có thể xóa dữ liệu trong ứng dụng hoặc gỡ ứng dụng. Tệp sao lưu đã xuất cần được xóa riêng. Dữ liệu chu kỳ chỉ là ước tính, không phải biện pháp tránh thai hay tư vấn y tế. Ứng dụng không phải thiết bị y tế, không chẩn đoán, điều trị, chữa khỏi hoặc phòng ngừa bệnh. Hãy hỏi chuyên gia y tế về tư vấn, chẩn đoán hoặc điều trị.'''))),
-            actions: [
-              TextButton(
-                  onPressed: () => Navigator.pop(context),
-                  child: const Text('Đóng'))
-            ],
-          ));
+              actions: [
+                TextButton(
+                    onPressed: () => Navigator.pop(context),
+                    child: const Text('Đóng'))
+              ],
+            ));
+  }
 
   Future<void> _editNickname(BuildContext context) async {
     final c = TextEditingController(text: store.nickname);
@@ -776,13 +781,17 @@ Bạn có thể xóa dữ liệu trong ứng dụng hoặc gỡ ứng dụng. T�
       if (result.isEmpty || !context.mounted) return;
       final data = jsonDecode(utf8.decode(await result.first.readAsBytes()))
           as Map<String, dynamic>;
+      if (data['format'] != 'love-care-backup-v1') {
+        throw const FormatException('Tệp sao lưu không đúng định dạng.');
+      }
       if (!context.mounted) return;
       final yes = await showDialog<bool>(
           context: context,
           builder: (context) => AlertDialog(
                 title: const Text('Khôi phục bản sao lưu?'),
-                content: const Text(
-                    'Dữ liệu hiện có sẽ được thay bằng dữ liệu trong tệp.'),
+                content: const Text(kIsWeb
+                    ? 'Dữ liệu hiện có sẽ được thay bằng dữ liệu trong tệp. Hãy tạo bản sao lưu hiện tại trước khi tiếp tục vì bản web không tự lưu bản tạm.'
+                    : 'Dữ liệu hiện có sẽ được thay bằng dữ liệu trong tệp. Ứng dụng tự lưu một bản tạm trên máy trước khi ghi đè.'),
                 actions: [
                   TextButton(
                       onPressed: () => Navigator.pop(context, false),
@@ -792,19 +801,23 @@ Bạn có thể xóa dữ liệu trong ứng dụng hoặc gỡ ứng dụng. T�
                       child: const Text('Khôi phục'))
                 ],
               ));
-      if (yes == true) {
-        await store.importData(data);
-        await NotificationService.instance.reschedule(store);
-        await AlarmService.instance.rescheduleAlarms(store);
-        if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-              content: Text('Đã khôi phục dữ liệu trên thiết bị.')));
-        }
+      if (yes != true) return;
+      final safetyPath = await writeSafetyBackup(
+          const JsonEncoder.withIndent('  ').convert(await store.exportData()));
+      await store.importData(data);
+      await NotificationService.instance.reschedule(store);
+      await AlarmService.instance.rescheduleAlarms(store);
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(safetyPath == null
+                ? 'Đã khôi phục dữ liệu trên thiết bị.'
+                : 'Đã khôi phục dữ liệu. Bản tạm: $safetyPath')));
       }
     } catch (e) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Tệp sao lưu không hợp lệ: $e')));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(
+                'Tệp sao lưu không hợp lệ, dữ liệu cũ được giữ nguyên: $e')));
       }
     }
   }

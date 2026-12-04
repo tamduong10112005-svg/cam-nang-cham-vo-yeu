@@ -25,7 +25,9 @@
 ## Quyền riêng tư và giới hạn
 
 - Dữ liệu ứng dụng lưu riêng trên thiết bị; Android và PWA trên iPhone có vùng lưu trữ riêng, không tự đồng bộ với nhau.
-- Nội dung riêng tư được mã hóa trong bộ lưu trữ ứng dụng. Tệp sao lưu có thể chứa dữ liệu cá nhân và ảnh, vì vậy cần lưu ở nơi riêng tư.
+- Android: danh sách ghi chú, lịch, báo thức và cài đặt riêng tư được mã hóa AES-GCM, khóa lưu trong kho bảo mật của hệ điều hành; ảnh lưu trong vùng riêng của ứng dụng nhưng chưa được mã hóa riêng. Sao lưu tự động và chuyển dữ liệu sang máy khác của Android bị tắt (`allowBackup=false`), nên muốn chuyển dữ liệu phải dùng bản sao lưu thủ công.
+- Web/PWA: dữ liệu nằm trong bộ nhớ trình duyệt (localStorage) trên thiết bị, khóa mã hóa cũng nằm trên thiết bị; ảnh là dữ liệu nền base64 trong bộ nhớ trình duyệt, không phải tệp riêng.
+- Tệp sao lưu có thể chứa dữ liệu cá nhân và ảnh, vì vậy cần lưu ở nơi riêng tư.
 - Thông báo Android có thể bị trì hoãn bởi chế độ tiết kiệm pin hoặc cài đặt của hệ điều hành. PWA trên iPhone chịu giới hạn thông báo và chạy nền của iOS/Safari.
 - Báo thức Android dùng quyền hẹn giờ chính xác (`SCHEDULE_EXACT_ALARM`/`USE_EXACT_ALARM`). Nếu hệ thống chưa cấp, ứng dụng tự chuyển sang chế độ gần đúng và báo cho bạn biết; báo thức có thể reo trễ vài phút. PWA không thể reo khi tab đã đóng.
 - Cài APK Android mới giữ dữ liệu khi cùng package ID và cùng khóa ký. Android vẫn yêu cầu người dùng xác nhận cài đặt APK.

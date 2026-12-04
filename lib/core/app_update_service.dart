@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 
@@ -10,12 +11,16 @@ class AppRelease {
     required this.downloadUrl,
     required this.releaseNotes,
     required this.releaseUrl,
+    required this.digest,
   });
 
   final String version;
   final String downloadUrl;
   final String releaseNotes;
   final String releaseUrl;
+
+  /// SHA-256 của tệp APK dạng hex (chữ thường), lấy từ trường `digest` GitHub.
+  final String digest;
 }
 
 class AppUpdateService {
@@ -85,11 +90,21 @@ class AppUpdateService {
       }
 
       if (!_isNewer(version, await currentVersion)) return null;
+
+      // GitHub trả sẵn digest dạng "sha256:<hex>" cho từng asset.
+      final digestMatch = RegExp(r'^sha256:([0-9a-fA-F]{64})$')
+          .firstMatch((apk['digest'] as String? ?? '').trim());
+      if (digestMatch == null) {
+        throw const FormatException(
+            'Bản phát hành thiếu mã kiểm tra SHA-256 nên không thể xác minh an toàn.');
+      }
+
       return AppRelease(
         version: version,
         downloadUrl: downloadUrl,
         releaseNotes: (payload['body'] as String? ?? '').trim(),
         releaseUrl: payload['html_url'] as String? ?? downloadUrl,
+        digest: digestMatch.group(1)!.toLowerCase(),
       );
     } finally {
       client.close(force: true);
@@ -133,6 +148,13 @@ class AppUpdateService {
       }
       if (received == 0 || (length >= 0 && received != length)) {
         throw const FormatException('Tệp APK tải xuống không đầy đủ.');
+      }
+
+      // Đối chiếu SHA-256 với digest GitHub công bố trước khi cho cài đặt.
+      final actual = (await sha256.bind(file.openRead()).first).toString();
+      if (actual.toLowerCase() != release.digest.toLowerCase()) {
+        throw const FormatException(
+            'Tệp APK không khớp mã kiểm tra SHA-256. Đã xóa tệp để an toàn.');
       }
 
       return await _channel.invokeMethod<bool>(
