@@ -3,6 +3,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:local_auth/local_auth.dart';
 import 'package:material_ui/material_ui.dart';
+import '../../core/alarm_service.dart';
 import '../../core/app_update_service.dart';
 import '../../core/backup_share.dart';
 import '../../core/local_store.dart';
@@ -794,6 +795,7 @@ Bạn có thể xóa dữ liệu trong ứng dụng hoặc gỡ ứng dụng. T�
       if (yes == true) {
         await store.importData(data);
         await NotificationService.instance.reschedule(store);
+        await AlarmService.instance.rescheduleAlarms(store);
         if (context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
               content: Text('Đã khôi phục dữ liệu trên thiết bị.')));
@@ -956,6 +958,7 @@ Bạn có thể xóa dữ liệu trong ứng dụng hoặc gỡ ứng dụng. T�
     await store.clearAll();
     // Xóa dữ liệu xong phải hủy toàn bộ lịch đã lên (gồm dải báo thức Phase 2).
     await NotificationService.instance.reschedule(store);
+    await AlarmService.instance.rescheduleAlarms(store);
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Đã xóa dữ liệu trên thiết bị này.')));

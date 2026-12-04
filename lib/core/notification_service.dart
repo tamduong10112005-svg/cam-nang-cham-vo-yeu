@@ -19,6 +19,9 @@ class NotificationService {
   final List<Timer> _webTimers = [];
   bool _ready = false;
 
+  /// Plugin dùng chung cho nhắc nhở và báo thức.
+  FlutterLocalNotificationsPlugin get plugin => _plugin;
+
   Future<void> initialize() async {
     if (_ready) return;
     tzdata.initializeTimeZones();

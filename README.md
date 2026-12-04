@@ -16,6 +16,7 @@
 - Địa điểm có tên, địa chỉ và đường dẫn riêng. Mở bản đồ dùng đường dẫn nếu có; nếu không, tìm theo địa chỉ mà không nối tên quán vào truy vấn.
 - Chu kỳ lưu lịch sử, triệu chứng, tâm trạng và mức đau. Dự đoán chỉ để tham khảo, không chẩn đoán và không dùng để tránh thai.
 - Nhắc nhở hỗ trợ lịch theo giờ/phút và lặp hằng ngày, hằng tuần, hằng tháng hoặc hằng năm; có các nhóm thông báo bật/tắt trong Hồ sơ.
+- Báo thức nằm trong tab Nhắc nhở: đặt giờ/phút, nhãn, lặp một lần, hằng ngày, theo thứ trong tuần, hằng tháng hoặc hằng năm; chọn âm thanh có nghe thử, chỉnh âm lượng và rung. Trên Android báo thức reo dạng thông báo toàn màn hình kể cả khi khóa máy; trên PWA chỉ reo khi tab đang mở.
 - Kỷ niệm hỗ trợ nhắc trước ngày; việc chăm sóc có ưu tiên và trạng thái; có thể quản lý tháng mùa mưa.
 - Lịch đi chơi cho phép tạo nhiều kế hoạch, sắp xếp lại thứ tự, thêm các điểm đến theo khung giờ, ghi chú, địa chỉ/liên kết, ảnh và chi phí; có tổng chi phí và chia sẻ lịch trình.
 - Hồ sơ có biệt danh, PIN, sinh trắc học nếu thiết bị hỗ trợ, sao lưu/khôi phục dữ liệu và cài đặt giao diện.
@@ -26,13 +27,14 @@
 - Dữ liệu ứng dụng lưu riêng trên thiết bị; Android và PWA trên iPhone có vùng lưu trữ riêng, không tự đồng bộ với nhau.
 - Nội dung riêng tư được mã hóa trong bộ lưu trữ ứng dụng. Tệp sao lưu có thể chứa dữ liệu cá nhân và ảnh, vì vậy cần lưu ở nơi riêng tư.
 - Thông báo Android có thể bị trì hoãn bởi chế độ tiết kiệm pin hoặc cài đặt của hệ điều hành. PWA trên iPhone chịu giới hạn thông báo và chạy nền của iOS/Safari.
+- Báo thức Android dùng quyền hẹn giờ chính xác (`SCHEDULE_EXACT_ALARM`/`USE_EXACT_ALARM`). Nếu hệ thống chưa cấp, ứng dụng tự chuyển sang chế độ gần đúng và báo cho bạn biết; báo thức có thể reo trễ vài phút. PWA không thể reo khi tab đã đóng.
 - Cài APK Android mới giữ dữ liệu khi cùng package ID và cùng khóa ký. Android vẫn yêu cầu người dùng xác nhận cài đặt APK.
 - iPhone chạy PWA, không phải ứng dụng native; thay đổi web được nhận khi tải lại trang sau khi GitHub Pages cập nhật.
 
 ## Phát hành và cập nhật
 
 - Mã nguồn: [GitHub repository](https://github.com/tamduong10112005-svg/cam-nang-cham-vo-yeu).
-- Mỗi Android release dùng tag phiên bản trùng với `version` trong `pubspec.yaml`: nếu `pubspec.yaml` ghi `1.0.11+12` thì tag là `v1.0.11` (bỏ phần `+build`). Workflow kiểm tra tag khớp phiên bản và dừng nếu lệch, sau đó chạy analyze/test rồi mới tạo release và đính kèm `app-release.apk`.
+- Mỗi Android release dùng tag phiên bản trùng với `version` trong `pubspec.yaml`: nếu `pubspec.yaml` ghi `1.0.12+13` thì tag là `v1.0.12` (bỏ phần `+build`). Workflow kiểm tra tag khớp phiên bản và dừng nếu lệch, sau đó chạy analyze/test rồi mới tạo release và đính kèm `app-release.apk`.
 - Ứng dụng Android có mục **Hồ sơ → Cập nhật ứng dụng** để kiểm tra release mới. Người dùng xác nhận cài đặt trên Android; ứng dụng không thể tự cài âm thầm.
 - Workflow **Build and publish web app** tạo bản PWA và trang tải trên GitHub Pages từ nhánh `main`.
 - Khóa ký Android và mật khẩu là bí mật; không đưa `android/upload-keystore.jks`, `android/key.properties`, APK/AAB hoặc mật khẩu vào Git.

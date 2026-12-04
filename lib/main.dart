@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'app.dart';
+import 'core/alarm_service.dart';
 import 'core/local_store.dart';
 import 'core/notification_service.dart';
 
@@ -9,5 +10,6 @@ Future<void> main() async {
   await store.initialize();
   await NotificationService.instance.initialize();
   await NotificationService.instance.reschedule(store);
+  await AlarmService.instance.rescheduleAlarms(store);
   runApp(LoveCareApp(store: store));
 }

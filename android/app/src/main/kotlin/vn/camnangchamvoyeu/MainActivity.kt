@@ -1,6 +1,8 @@
 package vn.camnangchamvoyeu
 
+import android.content.Context
 import android.content.Intent
+import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -12,9 +14,44 @@ import java.io.File
 
 class MainActivity : FlutterActivity() {
     private val updateChannel = "vn.camnangchamvoyeu/app_update"
+    private val volumeChannel = "vn.camnangchamvoyeu/alarm_volume"
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        configureUpdateChannel(flutterEngine)
+        configureVolumeChannel(flutterEngine)
+    }
+
+    private fun configureVolumeChannel(flutterEngine: FlutterEngine) {
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, volumeChannel)
+            .setMethodCallHandler { call, result ->
+                val audio = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+                when (call.method) {
+                    "setAlarmVolume" -> {
+                        val percent = (call.argument<Int>("volume") ?: 70).coerceIn(0, 100)
+                        val max = audio.getStreamMaxVolume(AudioManager.STREAM_ALARM)
+                        val index = Math.round(max * percent / 100f).coerceIn(0, max)
+                        try {
+                            // Gắn cờ 0 để không bật bảng âm lượng hệ thống.
+                            audio.setStreamVolume(AudioManager.STREAM_ALARM, index, 0)
+                            result.success(index)
+                        } catch (error: SecurityException) {
+                            result.error("volume_denied", error.message, null)
+                        }
+                    }
+                    "getAlarmVolume" -> {
+                        val max = audio.getStreamMaxVolume(AudioManager.STREAM_ALARM)
+                        val current = audio.getStreamVolume(AudioManager.STREAM_ALARM)
+                        result.success(
+                            if (max == 0) 0 else Math.round(current * 100f / max)
+                        )
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+    }
+
+    private fun configureUpdateChannel(flutterEngine: FlutterEngine) {
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, updateChannel)
             .setMethodCallHandler { call, result ->
                 when (call.method) {

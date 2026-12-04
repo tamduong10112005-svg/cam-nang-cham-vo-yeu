@@ -1,0 +1,587 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../core/alarm_service.dart';
+import '../../core/local_store.dart';
+import '../../core/notification_service.dart';
+import '../../shared/widgets.dart';
+
+const _rose = Color(0xFFB85F7D);
+const _weekdayLabels = [
+  'Thứ 2',
+  'Thứ 3',
+  'Thứ 4',
+  'Thứ 5',
+  'Thứ 6',
+  'Thứ 7',
+  'Chủ nhật'
+];
+
+String _two(int value) => value.toString().padLeft(2, '0');
+
+String alarmTimeText(AlarmEntry alarm) =>
+    '${_two(alarm.hour)}:${_two(alarm.minute)}';
+
+String weekdayLabel(int weekday) => _weekdayLabels[(weekday - 1).clamp(0, 6)];
+
+/// Mô tả kiểu lặp bằng tiếng Việt, ví dụ "Hằng ngày", "Thứ 2, Thứ 6".
+String alarmRepeatText(AlarmEntry alarm) {
+  switch (alarm.mode) {
+    case 'once':
+      final date = DateTime.tryParse(alarm.oneShotDate ?? '');
+      return date == null
+          ? 'Một lần'
+          : 'Một lần · ${_two(date.day)}/${_two(date.month)}/${date.year}';
+    case 'weekdays':
+      final days = alarm.weekdays.where((day) => day >= 1 && day <= 7).toList()
+        ..sort();
+      if (days.isEmpty || days.length == 7) return 'Hằng ngày';
+      return days.map(weekdayLabel).join(', ');
+    case 'monthly':
+      return 'Ngày ${alarm.monthDay ?? 1} hằng tháng';
+    case 'yearly':
+      return '${_two(alarm.dayOfMonth ?? 1)}/${_two(alarm.month ?? 1)} hằng năm';
+    default:
+      return 'Hằng ngày';
+  }
+}
+
+/// Dòng "Tiếp theo: …" hiển thị dưới mỗi thẻ báo thức.
+String alarmNextText(DateTime? next) {
+  if (next == null) return 'Chưa có lần reo tiếp theo';
+  final now = DateTime.now();
+  final today = DateTime(now.year, now.month, now.day);
+  final day = DateTime(next.year, next.month, next.day);
+  final difference = day.difference(today).inDays;
+  final time = '${_two(next.hour)}:${_two(next.minute)}';
+  if (difference <= 0) return 'Tiếp theo: Hôm nay $time';
+  if (difference == 1) return 'Tiếp theo: Ngày mai $time';
+  if (difference < 7) {
+    return 'Tiếp theo: ${weekdayLabel(next.weekday)}, $time';
+  }
+  return 'Tiếp theo: ${weekdayLabel(next.weekday)}, '
+      '${_two(next.day)}/${_two(next.month)} $time';
+}
+
+/// Mở form thêm/sửa báo thức dạng bottom sheet.
+///
+/// Trả về `true` nếu đồng hồ cho phép báo chính xác, `false` nếu chỉ dùng được
+/// chế độ gần đúng, `null` khi người dùng hủy.
+Future<bool?> openAlarmEditor(BuildContext context, LocalStore store,
+    {AlarmEntry? alarm}) async {
+  final exact = await showModalBottomSheet<bool>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (_) => AlarmEditorSheet(store: store, alarm: alarm),
+  );
+  if (exact == false && context.mounted) {
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text(
+            'Android chưa cho phép báo thức chính xác. Báo thức có thể reo trễ vài phút.')));
+  }
+  return exact;
+}
+
+class AlarmListSection extends StatelessWidget {
+  const AlarmListSection({super.key, required this.store});
+  final LocalStore store;
+
+  @override
+  Widget build(BuildContext context) {
+    final alarms = [...store.alarms]..sort(
+        (a, b) => (a.hour * 60 + a.minute).compareTo(b.hour * 60 + b.minute));
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      if (alarms.isEmpty)
+        _EmptyAlarms(onAdd: () => openAlarmEditor(context, store)),
+      for (final alarm in alarms) AlarmCard(store: store, alarm: alarm),
+      if (kIsWeb)
+        const Padding(
+          padding: EdgeInsets.only(top: 4),
+          child: Text(
+            'Trên iPhone/PWA, báo thức chỉ reo khi ứng dụng đang mở. Đóng tab thì không có thông báo nền.',
+            style:
+                TextStyle(fontSize: 12, height: 1.45, color: Color(0xFF826E77)),
+          ),
+        ),
+    ]);
+  }
+}
+
+class _EmptyAlarms extends StatelessWidget {
+  const _EmptyAlarms({required this.onAdd});
+  final VoidCallback onAdd;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(top: 28, bottom: 20),
+        child: Center(
+            child: Column(children: [
+          const Icon(Icons.alarm_add_outlined,
+              size: 44, color: Color(0xFFD9A5B6)),
+          const SizedBox(height: 10),
+          const Text('Chưa có báo thức nào',
+              style: TextStyle(fontWeight: FontWeight.w700)),
+          const SizedBox(height: 8),
+          const Text('Đặt giờ để nhắc nhẹ nhàng những việc quan tâm.',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 12, color: Color(0xFF826E77))),
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+              onPressed: onAdd,
+              icon: const Icon(Icons.add),
+              label: const Text('Thêm báo thức')),
+        ])),
+      );
+}
+
+class AlarmCard extends StatelessWidget {
+  const AlarmCard({super.key, required this.store, required this.alarm});
+  final LocalStore store;
+  final AlarmEntry alarm;
+
+  Future<void> _toggle(BuildContext context, bool enabled) async {
+    await store.setAlarmEnabled(alarm.id, enabled);
+    if (enabled) {
+      await NotificationService.instance.requestPermission();
+      await AlarmService.instance.ensureExactPermission();
+    }
+    final exact = await AlarmService.instance.rescheduleAlarms(store);
+    if (enabled && !exact && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text(
+              'Android chưa cho phép báo thức chính xác. Báo thức có thể reo trễ vài phút.')));
+    }
+  }
+
+  Future<void> _delete(BuildContext context) async {
+    final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+              title: const Text('Xóa báo thức?'),
+              content:
+                  Text('Báo thức ${alarmTimeText(alarm)} sẽ không reo nữa.'),
+              actions: [
+                TextButton(
+                    onPressed: () => Navigator.pop(dialogContext, false),
+                    child: const Text('Giữ lại')),
+                FilledButton(
+                    onPressed: () => Navigator.pop(dialogContext, true),
+                    child: const Text('Xóa'))
+              ],
+            ));
+    if (confirmed != true) return;
+    await store.deleteAlarm(alarm.id);
+    await AlarmService.instance.rescheduleAlarms(store);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final next = nextOccurrence(alarm, DateTime.now());
+    final label = alarm.label.trim();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Opacity(
+        opacity: alarm.enabled ? 1 : .55,
+        child: SoftCard(
+            child:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Expanded(
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                  Text(alarmTimeText(alarm),
+                      style: const TextStyle(
+                          fontSize: 34,
+                          fontWeight: FontWeight.w800,
+                          height: 1.05,
+                          color: _rose)),
+                  if (label.isNotEmpty)
+                    Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: Text(label,
+                            style:
+                                const TextStyle(fontWeight: FontWeight.w700))),
+                  Text(
+                      alarm.enabled
+                          ? alarmRepeatText(alarm)
+                          : 'Đã tắt · ${alarmRepeatText(alarm)}',
+                      style: TextStyle(
+                          fontSize: 12, color: Colors.brown.shade400)),
+                  if (alarm.enabled)
+                    Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: Text(alarmNextText(next),
+                            style: TextStyle(
+                                fontSize: 12, color: Colors.brown.shade400))),
+                ])),
+            Switch(value: alarm.enabled, onChanged: (v) => _toggle(context, v)),
+          ]),
+          Row(children: [
+            Icon(Icons.volume_up_outlined,
+                size: 16, color: Colors.brown.shade400),
+            const SizedBox(width: 4),
+            Text('${alarm.volume}%',
+                style: TextStyle(fontSize: 12, color: Colors.brown.shade400)),
+            if (alarm.vibrate) ...[
+              const SizedBox(width: 12),
+              Icon(Icons.vibration, size: 16, color: Colors.brown.shade400),
+            ],
+            const Spacer(),
+            IconButton(
+                tooltip: 'Sửa',
+                icon: const Icon(Icons.edit_outlined),
+                onPressed: () => openAlarmEditor(context, store, alarm: alarm)),
+            IconButton(
+                tooltip: 'Xóa',
+                icon: const Icon(Icons.delete_outline),
+                onPressed: () => _delete(context)),
+          ]),
+        ])),
+      ),
+    );
+  }
+}
+
+class AlarmEditorSheet extends StatefulWidget {
+  const AlarmEditorSheet({super.key, required this.store, this.alarm});
+  final LocalStore store;
+  final AlarmEntry? alarm;
+  @override
+  State<AlarmEditorSheet> createState() => _AlarmEditorSheetState();
+}
+
+class _AlarmEditorSheetState extends State<AlarmEditorSheet> {
+  late final TextEditingController _label;
+  late TimeOfDay _time;
+  late String _mode;
+  DateTime? _oneShotDate;
+  late Set<int> _weekdays;
+  late int _monthDay;
+  late int _month;
+  late int _dayOfMonth;
+  late bool _vibrate;
+  late String _soundKey;
+  late int _volume;
+  String? _error;
+  bool _saving = false;
+  String? _playingKey;
+
+  @override
+  void initState() {
+    super.initState();
+    final alarm = widget.alarm;
+    _label = TextEditingController(text: alarm?.label ?? '');
+    _time = TimeOfDay(hour: alarm?.hour ?? 7, minute: alarm?.minute ?? 0);
+    _mode = alarm?.mode ?? 'daily';
+    _oneShotDate = DateTime.tryParse(alarm?.oneShotDate ?? '');
+    _weekdays = {...?alarm?.weekdays};
+    _monthDay = alarm?.monthDay ?? 1;
+    final now = DateTime.now();
+    _month = alarm?.month ?? now.month;
+    _dayOfMonth = alarm?.dayOfMonth ?? now.day;
+    _vibrate = alarm?.vibrate ?? true;
+    _soundKey = alarm?.soundKey ?? widget.store.alarmSound;
+    _volume = alarm?.volume ?? widget.store.alarmVolume;
+    AlarmService.instance.onPreviewChanged = _handlePreviewChanged;
+  }
+
+  @override
+  void dispose() {
+    _label.dispose();
+    if (AlarmService.instance.onPreviewChanged == _handlePreviewChanged) {
+      AlarmService.instance.onPreviewChanged = null;
+    }
+    unawaited(AlarmService.instance.stopPreview());
+    super.dispose();
+  }
+
+  void _handlePreviewChanged() {
+    if (!mounted) return;
+    setState(() => _playingKey = AlarmService.instance.previewKey);
+  }
+
+  Future<void> _pickTime() async {
+    final picked = await showTimePicker(
+        context: context,
+        initialTime: _time,
+        builder: (pickerContext, child) => MediaQuery(
+            data: MediaQuery.of(pickerContext)
+                .copyWith(alwaysUse24HourFormat: true),
+            child: child!));
+    if (picked != null && mounted) setState(() => _time = picked);
+  }
+
+  Future<void> _pickOneShotDate() async {
+    final today = DateTime.now();
+    final picked = await showDatePicker(
+        context: context,
+        initialDate: _oneShotDate ?? today,
+        firstDate: DateTime(today.year, today.month, today.day),
+        lastDate: DateTime(today.year + 5));
+    if (picked != null && mounted) setState(() => _oneShotDate = picked);
+  }
+
+  Future<void> _togglePreview(String soundKey) async {
+    if (_playingKey == soundKey) {
+      await AlarmService.instance.stopPreview();
+      return;
+    }
+    await AlarmService.instance.playPreview(soundKey, _volume);
+  }
+
+  Future<void> _save() async {
+    var mode = _mode;
+    if (mode == 'weekdays' && _weekdays.isEmpty) mode = 'daily';
+    if (mode == 'once' && _oneShotDate == null) {
+      setState(() => _error = 'Hãy chọn ngày cho báo thức một lần.');
+      return;
+    }
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    await AlarmService.instance.stopPreview();
+    final alarm = AlarmEntry(
+      id: widget.alarm?.id ?? DateTime.now().microsecondsSinceEpoch.toString(),
+      label: _label.text.trim(),
+      hour: _time.hour,
+      minute: _time.minute,
+      enabled: widget.alarm?.enabled ?? true,
+      vibrate: _vibrate,
+      soundKey: _soundKey,
+      volume: _volume,
+      mode: mode,
+      oneShotDate: mode == 'once' ? _oneShotDate?.toIso8601String() : null,
+      weekdays: mode == 'weekdays' ? (_weekdays.toList()..sort()) : const [],
+      monthDay: mode == 'monthly' ? _monthDay : null,
+      month: mode == 'yearly' ? _month : null,
+      dayOfMonth: mode == 'yearly' ? _dayOfMonth : null,
+    );
+    await widget.store.saveAlarm(alarm);
+    await widget.store.saveAlarmDefaults(soundKey: _soundKey, volume: _volume);
+    if (alarm.enabled) {
+      await NotificationService.instance.requestPermission();
+      await AlarmService.instance.ensureExactPermission();
+    }
+    final exact = await AlarmService.instance.rescheduleAlarms(widget.store);
+    if (mounted) Navigator.pop(context, exact);
+  }
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: EdgeInsets.fromLTRB(
+            22, 6, 22, MediaQuery.of(context).viewInsets.bottom + 24),
+        child: SingleChildScrollView(
+          child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(widget.alarm == null ? 'Thêm báo thức' : 'Sửa báo thức',
+                    style: const TextStyle(
+                        fontSize: 21, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 12),
+                Row(children: [
+                  Expanded(
+                      child: OutlinedButton.icon(
+                          onPressed: _pickTime,
+                          icon: const Icon(Icons.schedule),
+                          label: Text(
+                              '${_two(_time.hour)}:${_two(_time.minute)}',
+                              style: const TextStyle(
+                                  fontSize: 22, fontWeight: FontWeight.w800)))),
+                ]),
+                const SizedBox(height: 10),
+                DropdownButtonFormField<String>(
+                    initialValue: _mode,
+                    decoration: const InputDecoration(labelText: 'Kiểu lặp'),
+                    items: const [
+                      DropdownMenuItem(value: 'once', child: Text('Một lần')),
+                      DropdownMenuItem(
+                          value: 'daily', child: Text('Hằng ngày')),
+                      DropdownMenuItem(
+                          value: 'weekdays', child: Text('Trong tuần')),
+                      DropdownMenuItem(
+                          value: 'monthly', child: Text('Hằng tháng')),
+                      DropdownMenuItem(
+                          value: 'yearly', child: Text('Hằng năm')),
+                    ],
+                    onChanged: (value) {
+                      if (value != null) setState(() => _mode = value);
+                    }),
+                if (_mode == 'once')
+                  Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: OutlinedButton.icon(
+                          onPressed: _pickOneShotDate,
+                          icon: const Icon(Icons.calendar_month),
+                          label: Text(_oneShotDate == null
+                              ? 'Chọn ngày reo (bắt buộc)'
+                              : 'Ngày ${_two(_oneShotDate!.day)}/'
+                                  '${_two(_oneShotDate!.month)}/'
+                                  '${_oneShotDate!.year}'))),
+                if (_mode == 'weekdays')
+                  Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text('Chọn thứ trong tuần',
+                                style: TextStyle(
+                                    fontSize: 13, fontWeight: FontWeight.w600)),
+                            Wrap(spacing: 6, children: [
+                              for (var weekday = 1; weekday <= 7; weekday++)
+                                FilterChip(
+                                    label: Text(weekdayLabel(weekday)),
+                                    selected: _weekdays.contains(weekday),
+                                    onSelected: (selected) => setState(() =>
+                                        selected
+                                            ? _weekdays.add(weekday)
+                                            : _weekdays.remove(weekday))),
+                            ]),
+                            if (_weekdays.isEmpty)
+                              const Text(
+                                  'Không chọn thứ nào thì báo thức reo hằng ngày.',
+                                  style: TextStyle(
+                                      fontSize: 12, color: Color(0xFF826E77))),
+                          ])),
+                if (_mode == 'monthly')
+                  Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: DropdownButtonFormField<int>(
+                          initialValue: _monthDay,
+                          decoration: const InputDecoration(
+                              labelText: 'Ngày trong tháng'),
+                          items: [
+                            for (var day = 1; day <= 31; day++)
+                              DropdownMenuItem(
+                                  value: day, child: Text('Ngày $day'))
+                          ],
+                          onChanged: (value) {
+                            if (value != null) {
+                              setState(() => _monthDay = value);
+                            }
+                          })),
+                if (_mode == 'yearly')
+                  Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Row(children: [
+                        Expanded(
+                            child: DropdownButtonFormField<int>(
+                                initialValue: _dayOfMonth,
+                                decoration:
+                                    const InputDecoration(labelText: 'Ngày'),
+                                items: [
+                                  for (var day = 1; day <= 31; day++)
+                                    DropdownMenuItem(
+                                        value: day, child: Text('$day'))
+                                ],
+                                onChanged: (value) {
+                                  if (value != null) {
+                                    setState(() => _dayOfMonth = value);
+                                  }
+                                })),
+                        const SizedBox(width: 10),
+                        Expanded(
+                            child: DropdownButtonFormField<int>(
+                                initialValue: _month,
+                                decoration:
+                                    const InputDecoration(labelText: 'Tháng'),
+                                items: [
+                                  for (var month = 1; month <= 12; month++)
+                                    DropdownMenuItem(
+                                        value: month,
+                                        child: Text('Tháng $month'))
+                                ],
+                                onChanged: (value) {
+                                  if (value != null) {
+                                    setState(() => _month = value);
+                                  }
+                                })),
+                      ])),
+                const SizedBox(height: 10),
+                TextField(
+                    controller: _label,
+                    textCapitalization: TextCapitalization.sentences,
+                    decoration: const InputDecoration(
+                        labelText: 'Nhãn',
+                        hintText: 'Ví dụ: Dậy pha cà phê cho nàng')),
+                SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Rung khi reo'),
+                    value: _vibrate,
+                    onChanged: (value) => setState(() => _vibrate = value)),
+                const SizedBox(height: 4),
+                const Text('Âm thanh báo thức',
+                    style:
+                        TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                for (final sound in alarmSounds)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                    leading: IconButton(
+                        tooltip: _playingKey == sound.key
+                            ? 'Dừng nghe thử'
+                            : 'Nghe thử',
+                        icon: Icon(
+                            _playingKey == sound.key
+                                ? Icons.stop_circle_outlined
+                                : Icons.play_circle_outline,
+                            color: _rose),
+                        onPressed: () => _togglePreview(sound.key)),
+                    title: Text(sound.label),
+                    trailing: _soundKey == sound.key
+                        ? const Icon(Icons.check_circle, color: _rose)
+                        : null,
+                    onTap: () {
+                      setState(() => _soundKey = sound.key);
+                      unawaited(_togglePreview(sound.key));
+                    },
+                  ),
+                Row(children: [
+                  const Icon(Icons.volume_down),
+                  Expanded(
+                      child: Slider(
+                          value: _volume.toDouble(),
+                          min: 0,
+                          max: 100,
+                          divisions: 20,
+                          label: '$_volume%',
+                          onChanged: (value) =>
+                              setState(() => _volume = value.round()),
+                          onChangeEnd: (value) => AlarmService.instance
+                              .applySystemVolume(value.round()))),
+                  Text('$_volume%', style: const TextStyle(fontSize: 12)),
+                  IconButton(
+                      tooltip: 'Nghe thử ở mức này',
+                      icon: const Icon(Icons.play_circle_outline),
+                      onPressed: () => AlarmService.instance
+                          .playPreview(_soundKey, _volume)),
+                ]),
+                if (_error != null)
+                  Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Text(_error!,
+                          style: TextStyle(
+                              color: Theme.of(context).colorScheme.error,
+                              fontSize: 12))),
+                const SizedBox(height: 14),
+                Row(children: [
+                  Expanded(
+                      child: OutlinedButton(
+                          onPressed:
+                              _saving ? null : () => Navigator.pop(context),
+                          child: const Text('Hủy'))),
+                  const SizedBox(width: 10),
+                  Expanded(
+                      child: FilledButton(
+                          onPressed: _saving ? null : _save,
+                          child: const Text('Lưu'))),
+                ]),
+              ]),
+        ),
+      );
+}

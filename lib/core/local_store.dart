@@ -128,6 +128,181 @@ class PlannerEntry {
       reminderMinute: (json['reminderMinute'] as num?)?.toInt());
 }
 
+/// Các chế độ lặp hợp lệ của báo thức.
+const alarmModes = ['once', 'daily', 'weekdays', 'monthly', 'yearly'];
+
+@immutable
+class AlarmEntry {
+  const AlarmEntry({
+    required this.id,
+    this.label = '',
+    required this.hour,
+    required this.minute,
+    this.enabled = true,
+    this.vibrate = true,
+    this.soundKey = 'alarm_gentle',
+    this.volume = 70,
+    this.mode = 'daily',
+    this.oneShotDate,
+    this.weekdays = const [],
+    this.monthDay,
+    this.month,
+    this.dayOfMonth,
+  });
+  final String id;
+  final String label;
+
+  /// once, daily, weekdays, monthly hoặc yearly.
+  final String mode;
+  final int hour, minute;
+  final bool enabled, vibrate;
+  final String soundKey;
+  final int volume;
+
+  /// Ngày reo duy nhất dạng ISO khi [mode] là `once`.
+  final String? oneShotDate;
+
+  /// Các thứ trong tuần (1 = Thứ 2 … 7 = Chủ nhật) khi [mode] là `weekdays`.
+  final List<int> weekdays;
+
+  /// Ngày trong tháng (1–31) khi [mode] là `monthly`.
+  final int? monthDay;
+
+  /// Tháng (1–12) và ngày khi [mode] là `yearly`.
+  final int? month, dayOfMonth;
+
+  AlarmEntry copyWith({
+    String? label,
+    int? hour,
+    int? minute,
+    bool? enabled,
+    bool? vibrate,
+    String? soundKey,
+    int? volume,
+    String? mode,
+    String? oneShotDate,
+    List<int>? weekdays,
+    int? monthDay,
+    int? month,
+    int? dayOfMonth,
+  }) =>
+      AlarmEntry(
+        id: id,
+        label: label ?? this.label,
+        hour: hour ?? this.hour,
+        minute: minute ?? this.minute,
+        enabled: enabled ?? this.enabled,
+        vibrate: vibrate ?? this.vibrate,
+        soundKey: soundKey ?? this.soundKey,
+        volume: volume ?? this.volume,
+        mode: mode ?? this.mode,
+        oneShotDate: oneShotDate ?? this.oneShotDate,
+        weekdays: weekdays ?? this.weekdays,
+        monthDay: monthDay ?? this.monthDay,
+        month: month ?? this.month,
+        dayOfMonth: dayOfMonth ?? this.dayOfMonth,
+      );
+
+  Map<String, Object?> toJson() => {
+        'id': id,
+        'label': label,
+        'hour': hour,
+        'minute': minute,
+        'enabled': enabled,
+        'vibrate': vibrate,
+        'soundKey': soundKey,
+        'volume': volume,
+        'mode': mode,
+        'oneShotDate': oneShotDate,
+        'weekdays': weekdays,
+        'monthDay': monthDay,
+        'month': month,
+        'dayOfMonth': dayOfMonth,
+      };
+
+  factory AlarmEntry.fromJson(Map<String, dynamic> json) {
+    final mode = json['mode'] as String? ?? 'daily';
+    return AlarmEntry(
+      id: json['id'] as String,
+      label: json['label'] as String? ?? '',
+      hour: ((json['hour'] as num?)?.toInt() ?? 7).clamp(0, 23),
+      minute: ((json['minute'] as num?)?.toInt() ?? 0).clamp(0, 59),
+      enabled: json['enabled'] as bool? ?? true,
+      vibrate: json['vibrate'] as bool? ?? true,
+      soundKey: json['soundKey'] as String? ?? 'alarm_gentle',
+      volume: ((json['volume'] as num?)?.toInt() ?? 70).clamp(0, 100),
+      mode: alarmModes.contains(mode) ? mode : 'daily',
+      oneShotDate: json['oneShotDate'] as String?,
+      weekdays: (json['weekdays'] as List?)
+              ?.map((day) => (day as num).toInt())
+              .where((day) => day >= 1 && day <= 7)
+              .toList() ??
+          const [],
+      monthDay: (json['monthDay'] as num?)?.toInt(),
+      month: (json['month'] as num?)?.toInt(),
+      dayOfMonth: (json['dayOfMonth'] as num?)?.toInt(),
+    );
+  }
+}
+
+/// Thời điểm reo kế tiếp của [alarm] tính từ [now]; `null` khi không còn lần reo.
+DateTime? nextOccurrence(AlarmEntry alarm, DateTime now) {
+  final hour = alarm.hour.clamp(0, 23);
+  final minute = alarm.minute.clamp(0, 59);
+  DateTime at(DateTime day) =>
+      DateTime(day.year, day.month, day.day, hour, minute);
+
+  switch (alarm.mode) {
+    case 'once':
+      final date = DateTime.tryParse(alarm.oneShotDate ?? '');
+      if (date == null) return null;
+      final candidate = at(date);
+      return candidate.isAfter(now) ? candidate : null;
+    case 'weekdays':
+      final weekdays =
+          alarm.weekdays.where((day) => day >= 1 && day <= 7).toSet();
+      if (weekdays.isEmpty) return null;
+      for (var offset = 0; offset <= 7; offset++) {
+        final day = DateTime(now.year, now.month, now.day + offset);
+        if (!weekdays.contains(day.weekday)) continue;
+        final candidate = at(day);
+        if (candidate.isAfter(now)) return candidate;
+      }
+      return null;
+    case 'monthly':
+      final monthDay = alarm.monthDay;
+      if (monthDay == null) return null;
+      for (var offset = 0; offset < 24; offset++) {
+        final year = now.year + ((now.month - 1 + offset) ~/ 12);
+        final month = ((now.month - 1 + offset) % 12) + 1;
+        final lastDay = DateTime(year, month + 1, 0).day;
+        final candidate =
+            DateTime(year, month, monthDay.clamp(1, lastDay), hour, minute);
+        if (candidate.isAfter(now)) return candidate;
+      }
+      return null;
+    case 'yearly':
+      final month = alarm.month;
+      final dayOfMonth = alarm.dayOfMonth;
+      if (month == null || dayOfMonth == null) return null;
+      for (var offset = 0; offset <= 8; offset++) {
+        final year = now.year + offset;
+        final lastDay = DateTime(year, month + 1, 0).day;
+        final candidate = DateTime(
+            year, month, dayOfMonth.clamp(1, lastDay), hour, minute);
+        if (candidate.isAfter(now)) return candidate;
+      }
+      return null;
+    default:
+      for (var offset = 0; offset <= 1; offset++) {
+        final day = DateTime(now.year, now.month, now.day + offset);
+        final candidate = at(day);
+        if (candidate.isAfter(now)) return candidate;
+      }
+      return null;
+  }
+}
+
 @immutable
 class CycleLog {
   const CycleLog(
@@ -235,7 +410,8 @@ class LocalStore extends ChangeNotifier {
       _plannerKey = 'planner.v1',
       _outingsKey = 'outings.v1',
       _outingTripsKey = 'outingTrips.v1',
-      _cyclesKey = 'cycles.v1';
+      _cyclesKey = 'cycles.v1',
+      _alarmsKey = 'alarms.v1';
   static const _cycleStartKey = 'cycle.start.v1',
       _cycleLengthKey = 'cycle.length.v1',
       _nicknameKey = 'wife.nickname.v1';
@@ -256,11 +432,15 @@ class LocalStore extends ChangeNotifier {
   List<OutingStop> _outings = [];
   List<OutingTrip> _outingTrips = [];
   List<CycleLog> _cycles = [];
+  List<AlarmEntry> _alarms = [];
   List<NoteEntry> get notes => List.unmodifiable(_notes);
   List<PlannerEntry> get planner => List.unmodifiable(_planner);
   List<OutingStop> get outings => List.unmodifiable(_outings);
   List<OutingTrip> get outingTrips => List.unmodifiable(_outingTrips);
   List<CycleLog> get cycles => List.unmodifiable(_cycles);
+  List<AlarmEntry> get alarms => List.unmodifiable(_alarms);
+  String get alarmSound => _private['alarmSound'] as String? ?? 'alarm_gentle';
+  int get alarmVolume => (_private['alarmVolume'] as num?)?.toInt() ?? 70;
   DateTime? get cycleStart =>
       DateTime.tryParse(_private['cycleStart'] as String? ?? '');
   int get cycleLength => (_private['cycleLength'] as num?)?.toInt() ?? 28;
@@ -395,6 +575,7 @@ class LocalStore extends ChangeNotifier {
       await _saveList(_outingsKey, _outings, (e) => e.toJson());
     }
     _cycles = await _decodeList(_cyclesKey, CycleLog.fromJson);
+    _alarms = await _decodeList(_alarmsKey, AlarmEntry.fromJson);
     if (_cycles.isEmpty && cycleStart != null) {
       _cycles = [
         CycleLog(
@@ -575,6 +756,37 @@ class LocalStore extends ChangeNotifier {
   Future<void> deletePlanner(String id) async {
     _planner.removeWhere((e) => e.id == id);
     await _saveList(_plannerKey, _planner, (e) => e.toJson());
+  }
+
+  Future<void> saveAlarm(AlarmEntry alarm) async {
+    final index = _alarms.indexWhere((e) => e.id == alarm.id);
+    if (index < 0) {
+      _alarms = [..._alarms, alarm];
+    } else {
+      _alarms[index] = alarm;
+    }
+    _alarms.sort((a, b) =>
+        (a.hour * 60 + a.minute).compareTo(b.hour * 60 + b.minute));
+    await _saveList(_alarmsKey, _alarms, (e) => e.toJson());
+  }
+
+  Future<void> deleteAlarm(String id) async {
+    _alarms.removeWhere((e) => e.id == id);
+    await _saveList(_alarmsKey, _alarms, (e) => e.toJson());
+  }
+
+  Future<void> setAlarmEnabled(String id, bool enabled) async {
+    final index = _alarms.indexWhere((e) => e.id == id);
+    if (index < 0) return;
+    _alarms[index] = _alarms[index].copyWith(enabled: enabled);
+    await _saveList(_alarmsKey, _alarms, (e) => e.toJson());
+  }
+
+  Future<void> saveAlarmDefaults({String? soundKey, int? volume}) async {
+    if (soundKey != null) _private['alarmSound'] = soundKey;
+    if (volume != null) _private['alarmVolume'] = volume.clamp(0, 100);
+    await _savePrivate();
+    notifyListeners();
   }
 
   Future<void> saveCycle(DateTime? start, int length) async {
@@ -764,6 +976,7 @@ class LocalStore extends ChangeNotifier {
       'outings': exportedOutings,
       'outingTrips': _outingTrips.map((e) => e.toJson()).toList(),
       'cycles': _cycles.map((e) => e.toJson()).toList(),
+      'alarms': _alarms.map((e) => e.toJson()).toList(),
       'settings': {
         'cycleStart': cycleStart?.toIso8601String(),
         'cycleLength': cycleLength,
@@ -777,7 +990,9 @@ class LocalStore extends ChangeNotifier {
         'remindersEnabled': remindersEnabled,
         'notificationSettings': notificationSettings,
         'reminderHour': reminderHour,
-        'reminderMinute': reminderMinute
+        'reminderMinute': reminderMinute,
+        'alarmSound': alarmSound,
+        'alarmVolume': alarmVolume
       },
     };
   }
@@ -856,6 +1071,7 @@ class LocalStore extends ChangeNotifier {
           .toList();
     }
     _cycles = read('cycles', CycleLog.fromJson);
+    _alarms = read('alarms', AlarmEntry.fromJson);
     final settings =
         Map<String, dynamic>.from((data['settings'] as Map?) ?? {});
     _private = {
@@ -868,13 +1084,16 @@ class LocalStore extends ChangeNotifier {
       'homeGreeting':
           settings['homeGreeting'] as String? ?? 'Hôm nay yêu nàng nhé',
       'dailyMessages':
-          settings['dailyMessages'] as List? ?? defaultDailyMessages
+          settings['dailyMessages'] as List? ?? defaultDailyMessages,
+      'alarmSound': settings['alarmSound'] as String? ?? 'alarm_gentle',
+      'alarmVolume': (settings['alarmVolume'] as num?)?.toInt() ?? 70
     };
     await _saveList(_notesKey, _notes, (e) => e.toJson());
     await _saveList(_plannerKey, _planner, (e) => e.toJson());
     await _saveList(_outingsKey, _outings, (e) => e.toJson());
     await _saveList(_outingTripsKey, _outingTrips, (e) => e.toJson());
     await _saveList(_cyclesKey, _cycles, (e) => e.toJson());
+    await _saveList(_alarmsKey, _alarms, (e) => e.toJson());
     await _savePrivate();
     final months = (settings['seasonMonths'] as List?)
         ?.map((e) => (e as num).toInt().toString())
@@ -909,6 +1128,7 @@ class LocalStore extends ChangeNotifier {
     _outings = [];
     _outingTrips = [];
     _cycles = [];
+    _alarms = [];
     _private = {};
     await _prefs.clear();
     await _secureStorage.delete(key: _privateKey);

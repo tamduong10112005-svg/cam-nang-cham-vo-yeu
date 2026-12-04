@@ -1,7 +1,7 @@
 name: cam_nang_cham_vo_yeu
 description: Cẩm nang chăm sóc và đồng hành cùng vợ, lưu dữ liệu trên thiết bị.
 publish_to: none
-version: 1.0.11+12
+version: 1.0.12+13
 environment:
   sdk: '>=3.4.0 <4.0.0'
 dependencies:
@@ -21,10 +21,13 @@ dependencies:
   cryptography: ^2.9.0
   image_picker: ^1.2.4
   url_launcher: ^6.3.3
+  audioplayers: ^6.8.1
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^5.0.0
 flutter:
   uses-material-design: true
+  assets:
+    - assets/sounds/
 
