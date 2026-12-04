@@ -71,6 +71,17 @@ class ProfilePage extends StatelessWidget {
               SoftCard(
                   child: ListTile(
                       contentPadding: EdgeInsets.zero,
+                      leading: const Icon(Icons.brightness_6_outlined,
+                          color: Color(0xFFB85F7D)),
+                      title: const Text('Chế độ sáng / tối',
+                          style: TextStyle(fontWeight: FontWeight.w700)),
+                      subtitle: Text(_themeModeLabel(store.themeModeSetting)),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => _chooseThemeMode(context))),
+              const SizedBox(height: 10),
+              SoftCard(
+                  child: ListTile(
+                      contentPadding: EdgeInsets.zero,
                       leading: const Icon(Icons.text_fields,
                           color: Color(0xFFB85F7D)),
                       title: const Text('Màu chữ và phông chữ',
@@ -307,6 +318,49 @@ class ProfilePage extends StatelessWidget {
               ],
             ));
     if (selected != null) await store.saveThemeColor(selected);
+  }
+
+  static String _themeModeLabel(String value) => switch (value) {
+        'light' => 'Nền sáng (trắng) – chữ tối',
+        'dark' => 'Nền tối (đen) – chữ sáng',
+        _ => 'Theo chế độ của điện thoại',
+      };
+
+  Future<void> _chooseThemeMode(BuildContext context) async {
+    final selected = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) {
+        final options = <(String, String, IconData)>[
+          ('system', 'Theo hệ thống', Icons.settings_suggest_outlined),
+          ('light', 'Sáng – nền trắng', Icons.light_mode_outlined),
+          ('dark', 'Tối – nền đen', Icons.dark_mode_outlined),
+        ];
+        return AlertDialog(
+          title: const Text('Chế độ sáng / tối'),
+          content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: options.map((option) {
+                final isSelected = store.themeModeSetting == option.$1;
+                return ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(option.$3,
+                      color: isSelected ? const Color(0xFFB85F7D) : null),
+                  title: Text(option.$2),
+                  trailing: isSelected
+                      ? const Icon(Icons.check, color: Color(0xFFB85F7D))
+                      : null,
+                  onTap: () => Navigator.of(dialogContext).pop(option.$1),
+                );
+              }).toList()),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: const Text('Đóng'))
+          ],
+        );
+      },
+    );
+    if (selected != null) await store.saveThemeMode(selected);
   }
 
   Future<int?> _pickAnyColor(

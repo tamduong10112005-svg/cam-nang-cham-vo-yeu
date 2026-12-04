@@ -537,6 +537,11 @@ class LocalStore extends ChangeNotifier {
   int get textColorValue =>
       (_private['textColor'] as num?)?.toInt() ?? 0xFF342630;
   String get fontFamily => _private['fontFamily'] as String? ?? 'Roboto';
+  String get themeModeSetting {
+    final value = _private['themeMode'] as String?;
+    return const {'system', 'light', 'dark'}.contains(value) ? value! : 'system';
+  }
+
   String get homeGreeting =>
       _private['homeGreeting'] as String? ?? 'Hôm nay yêu nàng nhé';
   static const defaultDailyMessages = [
@@ -942,6 +947,13 @@ class LocalStore extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> saveThemeMode(String value) async {
+    _private['themeMode'] =
+        const {'system', 'light', 'dark'}.contains(value) ? value : 'system';
+    await _savePrivate();
+    notifyListeners();
+  }
+
   Future<void> saveDailyContent(String greeting, List<String> messages) async {
     final clean =
         messages.map((e) => e.trim()).where((e) => e.isNotEmpty).toList();
@@ -1067,6 +1079,7 @@ class LocalStore extends ChangeNotifier {
         'themeColor': themeColorValue,
         'textColor': textColorValue,
         'fontFamily': fontFamily,
+        'themeMode': themeModeSetting,
         'homeGreeting': homeGreeting,
         'dailyMessages': dailyMessages,
         'seasonMonths': seasonMonths,
@@ -1165,6 +1178,11 @@ class LocalStore extends ChangeNotifier {
       'fontFamily': settings['fontFamily'] is String
           ? settings['fontFamily'] as String
           : 'Roboto',
+      'themeMode': settings['themeMode'] is String &&
+              const {'system', 'light', 'dark'}
+                  .contains(settings['themeMode'] as String)
+          ? settings['themeMode'] as String
+          : 'system',
       'homeGreeting': settings['homeGreeting'] is String
           ? settings['homeGreeting'] as String
           : 'Hôm nay yêu nàng nhé',

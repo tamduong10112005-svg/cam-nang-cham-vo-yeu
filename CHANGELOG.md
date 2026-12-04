@@ -13,6 +13,7 @@
 ### Tính năng
 - Thêm **Báo thức** trong tab Nhắc nhở: một lần / hằng ngày / theo thứ trong tuần / hằng tháng / hằng năm; nhãn, rung, ba âm báo có nghe thử, thanh chỉnh âm lượng loa báo thức; trên Android reo toàn màn hình kể cả khi khóa máy.
 - Chế độ tối; tách tùy chọn "Bật nhắc" và "Hiện nội dung trên màn hình khóa".
+- Chọn thủ công chế độ **Sáng / Tối / Theo hệ thống** trong Hồ sơ; lựa chọn được lưu trong bản sao lưu.
 - Chu kỳ: độ dài trung bình từ lịch thực tế và cửa sổ dễ thụ thai tham khảo (không dùng để tránh thai, không chẩn đoán).
 - Nhắc nhở: ô tìm kiếm, bộ lọc "Ẩn việc đã xong"; ghi nhớ có dấu thời gian cập nhật.
 - Ảnh lưu theo đuôi thật (PNG/JPG/WebP), bản web nén ảnh trước khi lưu; kiểm tra cập nhật tự động giới hạn 24 giờ/lần.

@@ -133,4 +133,24 @@ void main() {
     final noteJson = (backup['notes'] as List).single as Map;
     expect(noteJson['updatedAt'], saved.updatedAt);
   });
+
+  test('theme mode stays in backup and rejects invalid values', () async {
+    final store = LocalStore();
+    await store.initialize();
+    await store.saveThemeMode('dark');
+    expect(store.themeModeSetting, 'dark');
+
+    final backup = await store.exportData();
+    expect((backup['settings'] as Map)['themeMode'], 'dark');
+
+    await store.clearAll();
+    await store.initialize();
+    await store.importData(backup);
+    expect(store.themeModeSetting, 'dark');
+
+    final invalid = LocalStore();
+    await invalid.initialize();
+    await invalid.saveThemeMode('khong-hop-le');
+    expect(invalid.themeModeSetting, 'system');
+  });
 }

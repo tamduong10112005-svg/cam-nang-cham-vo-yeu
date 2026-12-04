@@ -22,13 +22,18 @@ class LoveCareApp extends StatelessWidget {
       builder: (context, _) {
         final accent = Color(store.themeColorValue);
         final textColor = Color(store.textColorValue);
+        final themeMode = switch (store.themeModeSetting) {
+          'light' => ThemeMode.light,
+          'dark' => ThemeMode.dark,
+          _ => ThemeMode.system,
+        };
         return MaterialApp(
           title: 'Cẩm nang chăm vợ yêu',
           debugShowCheckedModeBanner: false,
           theme: _theme(accent: accent, textColor: textColor, dark: false),
           darkTheme: _theme(
               accent: accent, textColor: const Color(0xFFF3E7EC), dark: true),
-          themeMode: ThemeMode.system,
+          themeMode: themeMode,
           home: LockGate(store: store),
         );
       });
