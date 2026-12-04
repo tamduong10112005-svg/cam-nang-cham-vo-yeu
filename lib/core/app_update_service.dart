@@ -89,7 +89,7 @@ class AppUpdateService {
             'Thông tin bản cập nhật GitHub không hợp lệ.');
       }
 
-      if (!_isNewer(version, await currentVersion)) return null;
+      if (!isNewer(version, await currentVersion)) return null;
 
       // GitHub trả sẵn digest dạng "sha256:<hex>" cho từng asset.
       final digestMatch = RegExp(r'^sha256:([0-9a-fA-F]{64})$')
@@ -170,7 +170,9 @@ class AppUpdateService {
     }
   }
 
-  static bool _isNewer(String candidate, String installed) {
+  /// So sánh phiên bản dạng semver `major.minor.patch`; hậu tố `+build`
+  /// hay `-pre-release` không làm thay đổi thứ tự ba số chính.
+  static bool isNewer(String candidate, String installed) {
     final candidateParts = _numericVersion(candidate);
     final installedParts = _numericVersion(installed);
     if (candidateParts == null || installedParts == null) {

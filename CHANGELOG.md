@@ -1,0 +1,41 @@
+# Nhật ký thay đổi
+
+Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi-VN/1.1.0/); phiên bản theo [Semantic Versioning](https://semver.org/lang/vi/). Tag APK đặt theo tiền tố `v` và khớp phần `version` trong `pubspec.yaml` (phần `+build` là mã tăng dần của Android).
+
+## [Unreleased]
+
+### Bảo mật
+- APK cập nhật đối chiếu SHA-256 với `digest` GitHub công bố trước khi cài; sai hash sẽ xóa tệp và từ chối cài.
+- Khôi phục sao lưu: validate toàn bộ dữ liệu trước khi ghi đè; ảnh/hồ sơ cũ được giữ nguyên khi tệp sao lưu sai định dạng.
+- Lỗi giải mã danh sách không còn xóa trắng dữ liệu: giữ lại dữ liệu cũ và báo trạng thái qua thông báo trong app.
+- Xóa toàn bộ dữ liệu sẽ xoay lại khóa mã hóa mới; Android chặn auto-backup hệ thống (`allowBackup=false` + `dataExtractionRules`).
+
+### Tính năng
+- Thêm **Báo thức** trong tab Nhắc nhở: một lần / hằng ngày / theo thứ trong tuần / hằng tháng / hằng năm; nhãn, rung, ba âm báo có nghe thử, thanh chỉnh âm lượng loa báo thức; trên Android reo toàn màn hình kể cả khi khóa máy.
+- Chế độ tối; tách tùy chọn "Bật nhắc" và "Hiện nội dung trên màn hình khóa".
+- Chu kỳ: độ dài trung bình từ lịch thực tế và cửa sổ dễ thụ thai tham khảo (không dùng để tránh thai, không chẩn đoán).
+- Nhắc nhở: ô tìm kiếm, bộ lọc "Ẩn việc đã xong"; ghi nhớ có dấu thời gian cập nhật.
+- Ảnh lưu theo đuôi thật (PNG/JPG/WebP), bản web nén ảnh trước khi lưu; kiểm tra cập nhật tự động giới hạn 24 giờ/lần.
+
+### Sửa lỗi
+- Sửa test shell 6 tab; dọn cảnh báo analyzer thừa biến; hủy lịch thông báo sau khi xóa toàn bộ dữ liệu.
+- CI (APK và web Pages) chạy `flutter analyze` và `flutter test` trước khi build.
+- Điều hướng gợi ý theo mùa mở trang riêng; bỏ nội dung placeholder chưa điền trong hộp thoại riêng tư.
+
+## [1.0.11] — 2026-12-02
+- Hiển thị số phiên bản thật của thiết bị thay vì giá trị gõ cứng.
+- Hoàn thiện luồng tải APK cập nhật từ GitHub Release và trang tải GitHub Pages.
+
+## [1.0.10]
+- Dùng JDK 21 trong CI build Android release; cập nhật cấu hình AGP/Kotlin.
+
+## [1.0.9]
+- Exclude thư mục `web/**` khỏi analyzer khi Flutter 3.50 tự migrate cấu hình.
+
+## [1.0.8] trở về trước
+- Các bản xây dựng nền tảng: mã hóa AES-GCM danh sách dữ liệu, PIN PBKDF2 và khóa sinh trắc học, sao lưu/khôi phục, lịch chu kỳ tham khảo, danh sách điểm hẹn và sổ tay yêu thích, bản PWA cho iPhone.
+
+[Unreleased]: https://github.com/tamduong10112005-svg/cam-nang-cham-vo-yeu/compare/v1.0.11...HEAD
+[1.0.11]: https://github.com/tamduong10112005-svg/cam-nang-cham-vo-yeu/releases/tag/v1.0.11
+[1.0.10]: https://github.com/tamduong10112005-svg/cam-nang-cham-vo-yeu/releases/tag/v1.0.10
+[1.0.9]: https://github.com/tamduong10112005-svg/cam-nang-cham-vo-yeu/releases/tag/v1.0.9

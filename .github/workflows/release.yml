@@ -8,6 +8,9 @@ on:
         required: true
         type: string
         default: 'v1.0.12'
+  push:
+    tags:
+      - 'v*'
 
 permissions:
   contents: write
@@ -15,11 +18,14 @@ permissions:
 jobs:
   release:
     runs-on: ubuntu-latest
+    env:
+      # Khi push tag v* thì lấy tên tag; khi bấm thủ công thì lấy input.
+      RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.release_tag || github.ref_name }}
     steps:
       - name: Check out source
         uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.release_tag }}
+          ref: ${{ env.RELEASE_TAG }}
 
       # AGP 9.x ships a lint engine compiled against Java 21 APIs
       # (List.removeLast(), SequencedCollection). Running the release
@@ -39,7 +45,7 @@ jobs:
 
       - name: Verify version tag
         env:
-          RELEASE_TAG: ${{ inputs.release_tag }}
+          RELEASE_TAG: ${{ env.RELEASE_TAG }}
         shell: bash
         run: |
           app_version="$(sed -n 's/^version: \([^+]*\)+.*/\1/p' pubspec.yaml)"
@@ -93,7 +99,7 @@ jobs:
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ inputs.release_tag }}
+          RELEASE_TAG: ${{ env.RELEASE_TAG }}
         run: |
           cp build/app/outputs/flutter-apk/app-release.apk app-release.apk
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
@@ -103,4 +109,3 @@ jobs:
               --title "Cẩm nang chăm vợ yêu $RELEASE_TAG" \
               --generate-notes
           fi
-
