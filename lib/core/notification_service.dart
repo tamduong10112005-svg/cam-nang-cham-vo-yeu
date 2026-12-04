@@ -22,7 +22,9 @@ class NotificationService {
   /// Plugin dùng chung cho nhắc nhở và báo thức.
   FlutterLocalNotificationsPlugin get plugin => _plugin;
 
-  Future<void> initialize() async {
+  Future<void> initialize({
+    void Function(NotificationResponse response)? onBackgroundResponse,
+  }) async {
     if (_ready) return;
     tzdata.initializeTimeZones();
     try {
@@ -39,7 +41,8 @@ class NotificationService {
           requestAlertPermission: false,
           requestBadgePermission: false,
           requestSoundPermission: false),
-    ));
+    ),
+        onDidReceiveBackgroundNotificationResponse: onBackgroundResponse);
     _ready = true;
   }
 

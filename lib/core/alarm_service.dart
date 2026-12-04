@@ -4,10 +4,69 @@ import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:flutter_timezone/flutter_timezone.dart';
+import 'package:timezone/data/latest_all.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
 import 'local_store.dart';
 import 'notification_service.dart';
+
+/// Xử lý hành động báo thức chạy trong isolate nền (khi app đã đóng).
+/// Hiện hỗ trợ nút "Ngủ thêm 10 phút": hủy lịch hiện tại và dặn lại sau 10 phút.
+@pragma('vm:entry-point')
+Future<void> alarmActionBackground(NotificationResponse response) async {
+  if (response.actionId != 'alarm_snooze_10') return;
+  final plugin = FlutterLocalNotificationsPlugin();
+  tzdata.initializeTimeZones();
+  try {
+    final zone = await FlutterTimezone.getLocalTimezone();
+    tz.setLocalLocation(tz.getLocation(zone.identifier));
+  } catch (_) {
+    tz.setLocalLocation(tz.getLocation('UTC'));
+  }
+
+  const channelId = 'alarm_clock_alarm_gentle';
+  final android = plugin
+      .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin>();
+  await android?.createNotificationChannel(const AndroidNotificationChannel(
+    channelId,
+    'Báo thức · Chuông nhẹ',
+    description: 'Âm thanh báo thức trong ứng dụng',
+    importance: Importance.max,
+    playSound: true,
+    sound: RawResourceAndroidNotificationSound('alarm_gentle'),
+    enableVibration: true,
+    audioAttributesUsage: AudioAttributesUsage.alarm,
+  ));
+
+  final baseId = response.id ?? NotificationService.alarmIdBase;
+  await plugin.cancel(id: baseId);
+  await plugin.zonedSchedule(
+    id: baseId + 700000,
+    title: 'Báo thức',
+    body: 'Ngủ thêm 10 phút — đã đến giờ dậy lại.',
+    scheduledDate: tz.TZDateTime.now(tz.local).add(const Duration(minutes: 10)),
+    notificationDetails: const NotificationDetails(
+      android: AndroidNotificationDetails(
+        channelId,
+        'Báo thức · Chuông nhẹ',
+        importance: Importance.max,
+        priority: Priority.max,
+        category: AndroidNotificationCategory.alarm,
+        audioAttributesUsage: AudioAttributesUsage.alarm,
+        fullScreenIntent: true,
+        playSound: true,
+        enableVibration: true,
+        sound: RawResourceAndroidNotificationSound('alarm_gentle'),
+        visibility: NotificationVisibility.public,
+        autoCancel: true,
+      ),
+    ),
+    androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+    payload: 'alarm_snooze',
+  );
+}
 
 /// Một âm báo thức đóng gói sẵn trong ứng dụng.
 class AlarmSound {
@@ -234,6 +293,8 @@ class AlarmService {
           visibility: NotificationVisibility.public,
           autoCancel: alarm.mode == 'once',
           actions: const [
+            AndroidNotificationAction('alarm_snooze_10', 'Ngủ thêm 10 phút',
+                showsUserInterface: false),
             AndroidNotificationAction('alarm_dismiss', 'Tắt báo thức',
                 showsUserInterface: true)
           ],

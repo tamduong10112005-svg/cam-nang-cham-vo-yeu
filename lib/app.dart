@@ -118,6 +118,9 @@ class _MainShellState extends State<MainShell> {
         _index = 2;
       } else if (destination == 'notebook') {
         _index = 1;
+      } else if (destination == 'alarms') {
+        _index = 4;
+        _reminderKind = 'Báo thức';
       } else {
         _index = 4;
         _reminderKind = switch (destination) {

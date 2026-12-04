@@ -32,6 +32,14 @@ class HomePage extends StatelessWidget {
           }).toList()
             ..sort((a, b) => a.date.compareTo(b.date));
           final nextEvent = upcoming.isEmpty ? null : upcoming.first;
+          final upcomingAlarms = store.alarms
+              .where((alarm) => alarm.enabled)
+              .map((alarm) => (alarm: alarm, when: nextOccurrence(alarm, now)))
+              .where((item) => item.when != null)
+              .toList()
+            ..sort((a, b) => a.when!.compareTo(b.when!));
+          final nextAlarm =
+              upcomingAlarms.isEmpty ? null : upcomingAlarms.first;
           final greeting = now.hour < 11
               ? 'Chào buổi sáng'
               : now.hour < 17
@@ -125,6 +133,14 @@ class HomePage extends StatelessWidget {
                           ? 'Thêm sinh nhật, ngày cưới hoặc ngày đặc biệt'
                           : '${nextEvent.entry.title} · ${nextEvent.date.day}/${nextEvent.date.month}/${nextEvent.date.year}',
                       onTap: () => onOpen('anniversary')),
+                  const Divider(height: 22),
+                  _TodayRow(
+                      icon: Icons.alarm,
+                      title: 'Báo thức gần nhất',
+                      detail: nextAlarm == null
+                          ? 'Chưa đặt báo thức nào trong tab Nhắc nhở'
+                          : alarmDetail(nextAlarm.when!, nextAlarm.alarm.label),
+                      onTap: () => onOpen('alarms')),
                 ])),
                 const SizedBox(height: 22),
                 const SectionLabel('Sổ tay của nàng'),
@@ -158,6 +174,22 @@ class HomePage extends StatelessWidget {
               ]);
         },
       );
+}
+
+String alarmDetail(DateTime when, String label) {
+  const weekdays = [
+    'Thứ Hai',
+    'Thứ Ba',
+    'Thứ Tư',
+    'Thứ Năm',
+    'Thứ Sáu',
+    'Thứ Bảy',
+    'Chủ nhật'
+  ];
+  final hh = when.hour.toString().padLeft(2, '0');
+  final mm = when.minute.toString().padLeft(2, '0');
+  final title = label.trim().isEmpty ? 'Báo thức' : label.trim();
+  return '$hh:$mm · ${weekdays[when.weekday - 1]}, ${when.day}/${when.month} — $title';
 }
 
 class _TodayRow extends StatelessWidget {
