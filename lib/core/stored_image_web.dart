@@ -1,7 +1,27 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:image/image.dart' as img;
 import 'package:material_ui/material_ui.dart';
+
+/// Giới hạn chiều rộng và chất lượng JPEG trước khi nhúng base64 vào bộ nhớ
+/// trình duyệt, tránh làm phình SharedPreferences/localStorage.
+const _maxWidth = 1600;
+const _skipCompressionUnder = 350 * 1024;
+
+List<int> _compress(List<int> bytes) {
+  if (bytes.length <= _skipCompressionUnder) return bytes;
+  try {
+    final decoded = img.decodeImage(Uint8List.fromList(bytes));
+    if (decoded == null) return bytes;
+    final resized = decoded.width > _maxWidth
+        ? img.copyResize(decoded, width: _maxWidth)
+        : decoded;
+    return img.encodeJpg(resized, quality: 82);
+  } catch (_) {
+    return bytes;
+  }
+}
 
 String _dataUrl(List<int> bytes) {
   final data = Uint8List.fromList(bytes);
@@ -25,7 +45,7 @@ String _dataUrl(List<int> bytes) {
   return 'data:$mime;base64,${base64Encode(data)}';
 }
 
-Future<String> saveImage(List<int> bytes) async => _dataUrl(bytes);
+Future<String> saveImage(List<int> bytes) async => _dataUrl(_compress(bytes));
 
 Future<void> deleteImage(String path) async {}
 

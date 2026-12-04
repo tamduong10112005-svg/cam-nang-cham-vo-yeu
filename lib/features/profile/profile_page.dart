@@ -233,7 +233,16 @@ class ProfilePage extends StatelessWidget {
                             ? 'Bản web tự cập nhật khi mở lại trang'
                             : 'Tự kiểm tra khi mở app hoặc tải bản mới từ GitHub'),
                         trailing: const Icon(Icons.chevron_right),
-                        onTap: () => checkForUpdate(context)),
+                        onTap: () => checkForUpdate(context, store: store)),
+                    if (!kIsWeb)
+                      SwitchListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: const Text('Tự kiểm tra cập nhật'),
+                          subtitle: const Text(
+                              'Mỗi ngày một lần khi mở ứng dụng, không dùng dữ liệu di động nhiều'),
+                          value: store.autoUpdateCheck,
+                          onChanged: (value) =>
+                              store.saveAutoUpdateCheck(value)),
                     ListTile(
                         contentPadding: EdgeInsets.zero,
                         leading: const Icon(Icons.privacy_tip_outlined,
@@ -397,16 +406,26 @@ class ProfilePage extends StatelessWidget {
               builder: (context, setDialog) => AlertDialog(
                     title: const Text('Màu chữ và phông chữ'),
                     content: Column(mainAxisSize: MainAxisSize.min, children: [
-                      ListTile(
-                          contentPadding: EdgeInsets.zero,
-                          title: const Text('Màu chữ'),
-                          leading: CircleAvatar(backgroundColor: Color(color)),
-                          trailing: const Icon(Icons.colorize),
-                          onTap: () async {
-                            final chosen = await _pickAnyColor(
-                                context, color, 'Chọn màu chữ');
-                            if (chosen != null) setDialog(() => color = chosen);
-                          }),
+                      if (Theme.of(context).brightness == Brightness.dark)
+                        const ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            leading: Icon(Icons.dark_mode_outlined),
+                            title: Text('Màu chữ'),
+                            subtitle: Text(
+                                'Chế độ tối dùng màu chữ sáng tự động để đủ tương phản'))
+                      else
+                        ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            title: const Text('Màu chữ'),
+                            leading: CircleAvatar(backgroundColor: Color(color)),
+                            trailing: const Icon(Icons.colorize),
+                            onTap: () async {
+                              final chosen = await _pickAnyColor(
+                                  context, color, 'Chọn màu chữ');
+                              if (chosen != null) {
+                                setDialog(() => color = chosen);
+                              }
+                            }),
                       DropdownButtonFormField<String>(
                           initialValue: font,
                           decoration:
@@ -569,11 +588,20 @@ class ProfilePage extends StatelessWidget {
   }
 
   static Future<void> checkForUpdate(BuildContext context,
-      {bool automatic = false}) async {
+      {required LocalStore store, bool automatic = false}) async {
     void showMessage(String message) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(message)));
+    }
+
+    if (automatic) {
+      if (!store.autoUpdateCheck) return;
+      final lastCheck = store.lastUpdateCheck;
+      if (lastCheck != null &&
+          DateTime.now().difference(lastCheck) < const Duration(hours: 24)) {
+        return;
+      }
     }
 
     if (kIsWeb) {
@@ -614,6 +642,7 @@ class ProfilePage extends StatelessWidget {
     Object? checkError;
     try {
       release = await AppUpdateService.checkForUpdate();
+      await store.markUpdateChecked();
     } catch (error) {
       checkError = error;
     }

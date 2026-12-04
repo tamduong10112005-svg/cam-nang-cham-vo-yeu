@@ -9,6 +9,7 @@ import 'features/notebook/notebook_page.dart';
 import 'features/outings/outings_page.dart';
 import 'features/profile/profile_page.dart';
 import 'features/reminders/reminders_page.dart';
+import 'features/reminders/season_tips_page.dart';
 
 const _rose = Color(0xFFB85F7D);
 
@@ -21,45 +22,64 @@ class LoveCareApp extends StatelessWidget {
       builder: (context, _) {
         final accent = Color(store.themeColorValue);
         final textColor = Color(store.textColorValue);
-        final soft =
-            Color.alphaBlend(accent.withValues(alpha: .12), Colors.white);
         return MaterialApp(
           title: 'Cẩm nang chăm vợ yêu',
           debugShowCheckedModeBanner: false,
-          theme: ThemeData(
-            useMaterial3: true,
-            scaffoldBackgroundColor: soft,
-            colorScheme: ColorScheme.fromSeed(
-                seedColor: accent,
-                primary: accent,
-                onSurface: textColor,
-                surface: Colors.white),
-            textTheme: ThemeData.light().textTheme.apply(
-                fontFamily: store.fontFamily,
-                bodyColor: textColor,
-                displayColor: textColor),
-            appBarTheme: AppBarTheme(
-                backgroundColor: soft,
-                foregroundColor: textColor,
-                elevation: 0),
-            cardTheme: CardThemeData(
-              color: Colors.white,
-              elevation: 0,
-              margin: EdgeInsets.zero,
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(22),
-                  side: const BorderSide(color: Color(0xFFF2E8EC))),
-            ),
-            inputDecorationTheme: InputDecorationTheme(
-                filled: true,
-                fillColor: const Color(0xFFFFF8FA),
-                border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(16),
-                    borderSide: BorderSide.none)),
-          ),
+          theme: _theme(accent: accent, textColor: textColor, dark: false),
+          darkTheme: _theme(
+              accent: accent, textColor: const Color(0xFFF3E7EC), dark: true),
+          themeMode: ThemeMode.system,
           home: LockGate(store: store),
         );
       });
+
+  ThemeData _theme(
+      {required Color accent, required Color textColor, required bool dark}) {
+    final background = dark
+        ? const Color(0xFF1B1418)
+        : Color.alphaBlend(accent.withValues(alpha: .12), Colors.white);
+    final surface = dark ? const Color(0xFF2A2126) : Colors.white;
+    final border = dark ? const Color(0xFF3A2E34) : const Color(0xFFF2E8EC);
+    final inputFill = dark ? const Color(0xFF33272D) : const Color(0xFFFFF8FA);
+    return ThemeData(
+      useMaterial3: true,
+      brightness: dark ? Brightness.dark : Brightness.light,
+      scaffoldBackgroundColor: background,
+      colorScheme: ColorScheme.fromSeed(
+          seedColor: accent,
+          brightness: dark ? Brightness.dark : Brightness.light,
+          primary: accent,
+          onSurface: textColor,
+          surface: surface),
+      textTheme: (dark ? ThemeData.dark() : ThemeData.light()).textTheme.apply(
+          fontFamily: store.fontFamily,
+          bodyColor: textColor,
+          displayColor: textColor),
+      appBarTheme: AppBarTheme(
+          backgroundColor: background,
+          foregroundColor: textColor,
+          elevation: 0),
+      cardTheme: CardThemeData(
+        color: surface,
+        elevation: 0,
+        margin: EdgeInsets.zero,
+        shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(22),
+            side: BorderSide(color: border)),
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+          filled: true,
+          fillColor: inputFill,
+          border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(16),
+              borderSide: BorderSide.none)),
+      navigationBarTheme: NavigationBarThemeData(
+          backgroundColor: surface,
+          indicatorColor: dark
+              ? accent.withValues(alpha: .3)
+              : const Color(0xFFF5DCE5)),
+    );
+  }
 }
 
 class MainShell extends StatefulWidget {
@@ -83,29 +103,36 @@ class _MainShellState extends State<MainShell> {
             content: Text(
                 'Dữ liệu một phần không đọc được, đã giữ dữ liệu đang có.')));
       }
-      ProfilePage.checkForUpdate(context, automatic: true);
+      ProfilePage.checkForUpdate(context, store: widget.store, automatic: true);
+    });
+  }
+
+  void _open(String destination) {
+    if (destination == 'season') {
+      Navigator.of(context).push(MaterialPageRoute(
+          builder: (_) => SeasonTipsPage(store: widget.store)));
+      return;
+    }
+    setState(() {
+      if (destination == 'cycle') {
+        _index = 2;
+      } else if (destination == 'notebook') {
+        _index = 1;
+      } else {
+        _index = 4;
+        _reminderKind = switch (destination) {
+          'tasks' => 'Việc chăm sóc',
+          'anniversary' => 'Kỷ niệm',
+          _ => 'Kỷ niệm',
+        };
+      }
     });
   }
 
   @override
   Widget build(BuildContext context) {
     final pages = [
-      HomePage(
-          store: widget.store,
-          onOpen: (destination) => setState(() {
-                if (destination == 'cycle') {
-                  _index = 2;
-                } else if (destination == 'notebook') {
-                  _index = 1;
-                } else {
-                  _index = 4;
-                  _reminderKind = switch (destination) {
-                    'tasks' => 'Việc chăm sóc',
-                    'anniversary' => 'Kỷ niệm',
-                    _ => 'Kỷ niệm',
-                  };
-                }
-              })),
+      HomePage(store: widget.store, onOpen: _open),
       NotebookPage(store: widget.store),
       CyclePage(store: widget.store),
       OutingsPage(store: widget.store),
@@ -121,8 +148,6 @@ class _MainShellState extends State<MainShell> {
       bottomNavigationBar: NavigationBar(
         selectedIndex: _index,
         onDestinationSelected: (index) => setState(() => _index = index),
-        backgroundColor: Colors.white,
-        indicatorColor: const Color(0xFFF5DCE5),
         destinations: const [
           NavigationDestination(
               icon: Icon(Icons.home_outlined),

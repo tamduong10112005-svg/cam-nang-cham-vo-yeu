@@ -12,21 +12,22 @@
 
 - Trang chủ có lời chào tùy chỉnh và câu quan tâm ngẫu nhiên mỗi ngày. Có thể sửa lời chào, quản lý danh sách câu nói và chọn màu/chữ trong Hồ sơ.
 - Quan tâm hôm nay dẫn tới đúng mục chăm sóc, chu kỳ, việc cần làm hoặc kỷ niệm.
-- Sổ tay lưu món ăn, địa điểm, sở thích và nhật ký; có tìm kiếm, bộ lọc, yêu thích, ảnh cục bộ và sắp xếp theo tên.
+- Sổ tay lưu món ăn, địa điểm, sở thích và nhật ký; có tìm kiếm, bộ lọc, yêu thích, ảnh cục bộ, thời điểm cập nhật và sắp xếp theo tên hoặc mới sửa.
 - Địa điểm có tên, địa chỉ và đường dẫn riêng. Mở bản đồ dùng đường dẫn nếu có; nếu không, tìm theo địa chỉ mà không nối tên quán vào truy vấn.
-- Chu kỳ lưu lịch sử, triệu chứng, tâm trạng và mức đau. Dự đoán chỉ để tham khảo, không chẩn đoán và không dùng để tránh thai.
-- Nhắc nhở hỗ trợ lịch theo giờ/phút và lặp hằng ngày, hằng tuần, hằng tháng hoặc hằng năm; có các nhóm thông báo bật/tắt trong Hồ sơ.
+- Chu kỳ lưu lịch sử, triệu chứng, tâm trạng và mức đau. Dự đoán tính theo độ dài trung bình của các kỳ gần nhất và có cửa sổ tham khảo quanh ngày rụng trứng; chỉ để tham khảo, không chẩn đoán và không dùng để tránh thai.
+- Nhắc nhở hỗ trợ lịch theo giờ/phút và lặp hằng ngày, hằng tuần, hằng tháng hoặc hằng năm; tìm kiếm, ẩn việc đã xong, và tách riêng "bật nhắc" với "hiện nội dung trên màn hình khóa".
 - Báo thức nằm trong tab Nhắc nhở: đặt giờ/phút, nhãn, lặp một lần, hằng ngày, theo thứ trong tuần, hằng tháng hoặc hằng năm; chọn âm thanh có nghe thử, chỉnh âm lượng và rung. Trên Android báo thức reo dạng thông báo toàn màn hình kể cả khi khóa máy; trên PWA chỉ reo khi tab đang mở.
 - Kỷ niệm hỗ trợ nhắc trước ngày; việc chăm sóc có ưu tiên và trạng thái; có thể quản lý tháng mùa mưa.
 - Lịch đi chơi cho phép tạo nhiều kế hoạch, sắp xếp lại thứ tự, thêm các điểm đến theo khung giờ, ghi chú, địa chỉ/liên kết, ảnh và chi phí; có tổng chi phí và chia sẻ lịch trình.
 - Hồ sơ có biệt danh, PIN, sinh trắc học nếu thiết bị hỗ trợ, sao lưu/khôi phục dữ liệu và cài đặt giao diện.
 - Màu giao diện có thể chọn trên dải màu tùy ý; có lựa chọn màu chữ và phông chữ.
+- Giao diện theo chế độ sáng/tối của hệ điều hành. Ô "Gợi ý chăm sóc theo mùa" ở Trang chủ mở trang gợi ý theo mùa riêng, có chỉnh tháng mùa mưa.
 
 ## Quyền riêng tư và giới hạn
 
-- Dữ liệu ứng dụng lưu riêng trên thiết bị; Android và PWA trên iPhone có vùng lưu trữ riêng, không tự đồng bộ với nhau.
+- Dữ liệu ứng dụng lưu riêng trên thiết bị; Android và PWA trên iPhone có vùng lưu trữ riêng, không tự đồng bộ với nhau. Muốn chuyển dữ liệu giữa Android và iPhone, hãy xuất bản sao lưu trên máy này rồi nhập trên máy kia.
 - Android: danh sách ghi chú, lịch, báo thức và cài đặt riêng tư được mã hóa AES-GCM, khóa lưu trong kho bảo mật của hệ điều hành; ảnh lưu trong vùng riêng của ứng dụng nhưng chưa được mã hóa riêng. Sao lưu tự động và chuyển dữ liệu sang máy khác của Android bị tắt (`allowBackup=false`), nên muốn chuyển dữ liệu phải dùng bản sao lưu thủ công.
-- Web/PWA: dữ liệu nằm trong bộ nhớ trình duyệt (localStorage) trên thiết bị, khóa mã hóa cũng nằm trên thiết bị; ảnh là dữ liệu nền base64 trong bộ nhớ trình duyệt, không phải tệp riêng.
+- Web/PWA: dữ liệu nằm trong bộ nhớ trình duyệt (localStorage) trên thiết bị, khóa mã hóa cũng nằm trên thiết bị; ảnh là dữ liệu nền base64 trong bộ nhớ trình duyệt, không phải tệp riêng. Ảnh lớn được thu nhỏ còn tối đa 1600 px và nén JPEG trước khi lưu để tránh đầy bộ nhớ trình duyệt.
 - Tệp sao lưu có thể chứa dữ liệu cá nhân và ảnh, vì vậy cần lưu ở nơi riêng tư.
 - Thông báo Android có thể bị trì hoãn bởi chế độ tiết kiệm pin hoặc cài đặt của hệ điều hành. PWA trên iPhone chịu giới hạn thông báo và chạy nền của iOS/Safari.
 - Báo thức Android dùng quyền hẹn giờ chính xác (`SCHEDULE_EXACT_ALARM`/`USE_EXACT_ALARM`). Nếu hệ thống chưa cấp, ứng dụng tự chuyển sang chế độ gần đúng và báo cho bạn biết; báo thức có thể reo trễ vài phút. PWA không thể reo khi tab đã đóng.

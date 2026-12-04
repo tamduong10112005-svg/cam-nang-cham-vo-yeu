@@ -16,12 +16,29 @@ class RemindersPage extends StatefulWidget {
 
 class _RemindersPageState extends State<RemindersPage> {
   late String _kind = widget.initialKind;
+  String _query = '';
+  bool _hideDone = false;
+  final _search = TextEditingController();
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
         animation: widget.store,
         builder: (context, _) {
+          final query = _query.trim().toLowerCase();
           final entries = widget.store.planner
-              .where((e) => e.kind == _kind)
+              .where((e) =>
+                  e.kind == _kind &&
+                  (!_hideDone || !e.done) &&
+                  (query.isEmpty ||
+                      '${e.title} ${e.details}'
+                          .toLowerCase()
+                          .contains(query)))
               .toList()
             ..sort((a, b) =>
                 (a.date ?? DateTime(2200)).compareTo(b.date ?? DateTime(2200)));
@@ -79,6 +96,7 @@ class _RemindersPageState extends State<RemindersPage> {
                     if (isAlarm)
                       AlarmListSection(store: widget.store)
                     else ...[
+                      _searchRow(),
                       if (_kind == 'Kỷ niệm') _seasonPanel(rainy),
                       if (entries.isEmpty) _emptyState(),
                       if (kIsWeb) _webReminderNotice(),
@@ -98,6 +116,43 @@ class _RemindersPageState extends State<RemindersPage> {
           );
         },
       );
+
+  Widget _searchRow() => Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          TextField(
+              controller: _search,
+              onChanged: (value) => setState(() => _query = value),
+              decoration: InputDecoration(
+                  isDense: true,
+                  prefixIcon: const Icon(Icons.search),
+                  hintText: 'Tìm theo tiêu đề hoặc ghi chú',
+                  suffixIcon: _query.isEmpty
+                      ? null
+                      : IconButton(
+                          icon: const Icon(Icons.clear),
+                          onPressed: () {
+                            _search.clear();
+                            setState(() => _query = '');
+                          }))),
+          Row(children: [
+            FilterChip(
+                label: const Text('Ẩn việc đã xong'),
+                selected: _hideDone,
+                onSelected: (value) => setState(() => _hideDone = value)),
+            if (_kind == 'Việc chăm sóc' && entriesDone > 0)
+              Padding(
+                  padding: const EdgeInsets.only(left: 8),
+                  child: Text('$entriesDone việc đã xong',
+                      style: TextStyle(
+                          fontSize: 12, color: Colors.brown.shade400))),
+          ]),
+        ]),
+      );
+
+  int get entriesDone => widget.store.planner
+      .where((e) => e.kind == _kind && e.done)
+      .length;
 
   Widget _webReminderNotice() => const Padding(
         padding: EdgeInsets.fromLTRB(20, 10, 20, 0),
@@ -172,7 +227,10 @@ class _RemindersPageState extends State<RemindersPage> {
                   if (entry.repeat == 'daily') 'Lặp hằng ngày',
                   if (entry.repeat == 'weekly') 'Lặp hằng tuần',
                   if (entry.details.isNotEmpty) entry.details,
-                  if (entry.notification) 'Có thông báo hiện nội dung',
+                  if (entry.notification)
+                    entry.showContent
+                        ? 'Có thông báo hiện nội dung'
+                        : 'Có thông báo ẩn nội dung',
                   if (entry.notification)
                     'Lúc ${(entry.reminderHour ?? widget.store.reminderHour).toString().padLeft(2, '0')}:${(entry.reminderMinute ?? widget.store.reminderMinute).toString().padLeft(2, '0')}'
                 ].join(' · '),
@@ -232,6 +290,7 @@ class _RemindersPageState extends State<RemindersPage> {
     DateTime? date = entry?.date;
     var priority = entry?.priority ?? 1;
     var notification = entry?.notification ?? true;
+    var showContent = entry?.showContent ?? true;
     var repeat = entry?.repeat ?? (_kind == 'Kỷ niệm' ? 'yearly' : 'none');
     var done = entry?.done ?? false;
     var reminderTime = TimeOfDay(
@@ -315,11 +374,20 @@ class _RemindersPageState extends State<RemindersPage> {
                               }),
                         SwitchListTile(
                             contentPadding: EdgeInsets.zero,
-                            title: const Text('Hiện nội dung thông báo'),
-                            subtitle: const Text(
-                                'Tên lịch và ghi chú có thể hiện trên màn hình khóa'),
+                            title: const Text('Bật nhắc theo lịch'),
+                            subtitle:
+                                const Text('Lên thông báo đúng giờ đã chọn'),
                             value: notification,
                             onChanged: (v) => setSheet(() => notification = v)),
+                        if (notification)
+                          SwitchListTile(
+                              contentPadding: EdgeInsets.zero,
+                              title: const Text('Hiện nội dung thông báo'),
+                              subtitle: const Text(
+                                  'Tắt để màn hình khóa chỉ ghi "Có lịch nhắc riêng tư"'),
+                              value: showContent,
+                              onChanged: (v) =>
+                                  setSheet(() => showContent = v)),
                         if (notification)
                           ListTile(
                               contentPadding: EdgeInsets.zero,
@@ -360,6 +428,7 @@ class _RemindersPageState extends State<RemindersPage> {
           priority: priority,
           done: done,
           notification: notification,
+          showContent: showContent,
           repeat: repeat,
           reminderHour: reminderTime.hour,
           reminderMinute: reminderTime.minute);

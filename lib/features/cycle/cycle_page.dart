@@ -13,6 +13,7 @@ class CyclePage extends StatelessWidget {
         final start = store.cycleStart;
         final next = store.nextCycleDate;
         final days = store.daysUntilNextCycle;
+        final fertile = store.fertileWindow;
         final cycleStatusText = next == null
             ? 'Chưa có dữ liệu chu kỳ'
             : (days == 0
@@ -49,6 +50,13 @@ class CyclePage extends StatelessWidget {
                               fontSize: 16,
                               color: Color(0xFFB85F7D),
                               fontWeight: FontWeight.w700))
+                    ],
+                    if (fertile != null) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                          'Cửa sổ tham khảo dễ thụ thai: ${_date(fertile.start)} – ${_date(fertile.end)}',
+                          style: TextStyle(
+                              fontSize: 13, color: Colors.brown.shade500)),
                     ],
                     if (days != null && days <= 3) ...[
                       const SizedBox(height: 12),
@@ -98,7 +106,7 @@ class CyclePage extends StatelessWidget {
                         style: TextStyle(fontWeight: FontWeight.w800)),
                     const SizedBox(height: 8),
                     Text(
-                        'Ngày hiển thị là ước tính dựa trên chu kỳ trung bình đã nhập. Chu kỳ có thể thay đổi; ứng dụng không chẩn đoán bệnh và không phải biện pháp tránh thai.',
+                        'Ngày hiển thị là ước tính dựa trên độ dài trung bình của các kỳ gần nhất. Cửa sổ dễ thụ thai chỉ để tham khảo, không dùng để tránh thai. Chu kỳ có thể thay đổi; ứng dụng không chẩn đoán bệnh.',
                         style: TextStyle(
                             height: 1.5, color: Colors.brown.shade500)),
                   ])),
@@ -112,7 +120,13 @@ class CyclePage extends StatelessWidget {
                   const Divider(height: 20),
                   _InfoRow(
                       label: 'Độ dài chu kỳ trung bình',
-                      value: '${store.cycleLength} ngày')
+                      value: '${store.averageCycleLength} ngày'),
+                  if (store.cycles.length >= 2) ...[
+                    const Divider(height: 20),
+                    _InfoRow(
+                        label: 'Số kỳ đã ghi',
+                        value: '${store.cycles.length} kỳ')
+                  ]
                 ])),
               ],
               const SizedBox(height: 20),

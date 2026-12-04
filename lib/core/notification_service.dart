@@ -195,13 +195,16 @@ class NotificationService {
         final id = 100 +
             ((entry.id.hashCode & 0x7fffffff) % 100000) * 100 +
             daysBefore;
+        final body = entry.showContent
+            ? [
+                if (daysBefore > 0) 'Còn $daysBefore ngày.',
+                if (entry.details.trim().isNotEmpty) entry.details.trim(),
+              ].join(' ')
+            : 'Có lịch nhắc riêng tư';
         await _plugin.zonedSchedule(
           id: id,
-          title: entry.title,
-          body: [
-            if (daysBefore > 0) 'Còn $daysBefore ngày.',
-            if (entry.details.trim().isNotEmpty) entry.details.trim(),
-          ].join(' '),
+          title: entry.showContent ? entry.title : 'Cẩm nang chăm vợ yêu',
+          body: body,
           scheduledDate: target,
           matchDateTimeComponents: isAnnual
               ? DateTimeComponents.dateAndTime
@@ -212,15 +215,17 @@ class NotificationService {
                       : isWeekly
                           ? DateTimeComponents.dayOfWeekAndTime
                           : null,
-          notificationDetails: const NotificationDetails(
+          notificationDetails: NotificationDetails(
               android: AndroidNotificationDetails(
                   'planned_events', 'Lịch đã lên kế hoạch',
                   channelDescription:
                       'Nhắc lịch với nội dung đã nhập trong ứng dụng',
                   importance: Importance.defaultImportance,
                   priority: Priority.defaultPriority,
-                  visibility: NotificationVisibility.public),
-              iOS: DarwinNotificationDetails(
+                  visibility: entry.showContent
+                      ? NotificationVisibility.public
+                      : NotificationVisibility.secret),
+              iOS: const DarwinNotificationDetails(
                   presentAlert: true, presentSound: true)),
           androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
         );
@@ -298,12 +303,14 @@ class NotificationService {
         final id = 100 +
             ((entry.id.hashCode & 0x7fffffff) % 100000) * 100 +
             daysBefore;
-        final body = [
-          if (daysBefore > 0) 'Còn $daysBefore ngày.',
-          if (entry.details.trim().isNotEmpty) entry.details.trim(),
-        ].join(' ');
-        _scheduleWeb(
-            id, entry.title, body, target, () => _rescheduleWeb(store));
+        final body = entry.showContent
+            ? [
+                if (daysBefore > 0) 'Còn $daysBefore ngày.',
+                if (entry.details.trim().isNotEmpty) entry.details.trim(),
+              ].join(' ')
+            : 'Có lịch nhắc riêng tư';
+        _scheduleWeb(id, entry.showContent ? entry.title : 'Cẩm nang chăm vợ yêu',
+            body, target, () => _rescheduleWeb(store));
       }
     }
   }

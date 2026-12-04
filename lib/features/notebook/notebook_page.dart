@@ -17,6 +17,7 @@ class NotebookPage extends StatefulWidget {
 class _NotebookPageState extends State<NotebookPage> {
   String _category = 'Tất cả';
   String _query = '';
+  String _sort = 'name';
   final _search = TextEditingController();
   final _categories = const [
     'Tất cả',
@@ -50,6 +51,14 @@ class _NotebookPageState extends State<NotebookPage> {
                         .contains(q)))
             .toList()
           ..sort((a, b) {
+            if (_sort == 'recent') {
+              final aTime = DateTime.tryParse(a.updatedAt ?? '') ??
+                  DateTime.fromMillisecondsSinceEpoch(0);
+              final bTime = DateTime.tryParse(b.updatedAt ?? '') ??
+                  DateTime.fromMillisecondsSinceEpoch(0);
+              final byTime = bTime.compareTo(aTime);
+              if (byTime != 0) return byTime;
+            }
             final byTitle = a.title
                 .trim()
                 .toLowerCase()
@@ -83,6 +92,22 @@ class _NotebookPageState extends State<NotebookPage> {
                                   _search.clear();
                                   setState(() => _query = '');
                                 })))),
+            const SizedBox(height: 8),
+            Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: Row(children: [
+                  const Icon(Icons.sort, size: 18, color: Color(0xFFB85F7D)),
+                  const SizedBox(width: 8),
+                  ChoiceChip(
+                      label: const Text('Theo tên'),
+                      selected: _sort == 'name',
+                      onSelected: (_) => setState(() => _sort = 'name')),
+                  const SizedBox(width: 8),
+                  ChoiceChip(
+                      label: const Text('Mới sửa'),
+                      selected: _sort == 'recent',
+                      onSelected: (_) => setState(() => _sort = 'recent')),
+                ])),
             const SizedBox(height: 8),
             SizedBox(
                 height: 42,
@@ -130,6 +155,8 @@ class _NotebookPageState extends State<NotebookPage> {
                                   if (entry.locationUrl.isNotEmpty)
                                     entry.locationUrl,
                                   if (entry.note.isNotEmpty) entry.note,
+                                  if (_updatedLabel(entry).isNotEmpty)
+                                    _updatedLabel(entry),
                                 ].join(' · '),
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis),
@@ -170,6 +197,14 @@ class _NotebookPageState extends State<NotebookPage> {
           ]),
         );
       });
+
+  String _updatedLabel(NoteEntry entry) {
+    final date = DateTime.tryParse(entry.updatedAt ?? '');
+    if (date == null) return '';
+    final day = date.day.toString().padLeft(2, '0');
+    final month = date.month.toString().padLeft(2, '0');
+    return 'Cập nhật $day/$month/${date.year}';
+  }
 
   Widget _leading(NoteEntry entry) {
     final path = entry.imagePath;

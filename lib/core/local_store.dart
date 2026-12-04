@@ -16,18 +16,23 @@ class NoteEntry {
       this.locationAddress = '',
       this.locationUrl = '',
       this.favorite = false,
-      this.imagePath});
+      this.imagePath,
+      this.updatedAt});
   final String id, title, category, note;
   final String locationAddress, locationUrl;
   final bool favorite;
   final String? imagePath;
+
+  /// Thời điểm sửa gần nhất (ISO 8601); bản sao lưu cũ có thể không có.
+  final String? updatedAt;
   NoteEntry copyWith(
           {String? title,
           String? category,
           String? note,
           String? locationAddress,
           String? locationUrl,
-          bool? favorite}) =>
+          bool? favorite,
+          String? updatedAt}) =>
       NoteEntry(
           id: id,
           title: title ?? this.title,
@@ -36,7 +41,8 @@ class NoteEntry {
           locationAddress: locationAddress ?? this.locationAddress,
           locationUrl: locationUrl ?? this.locationUrl,
           favorite: favorite ?? this.favorite,
-          imagePath: imagePath);
+          imagePath: imagePath,
+          updatedAt: updatedAt ?? this.updatedAt);
   Map<String, Object?> toJson() => {
         'id': id,
         'title': title,
@@ -45,7 +51,8 @@ class NoteEntry {
         'locationAddress': locationAddress,
         'locationUrl': locationUrl,
         'favorite': favorite,
-        'imagePath': imagePath
+        'imagePath': imagePath,
+        'updatedAt': updatedAt
       };
   factory NoteEntry.fromJson(Map<String, dynamic> json) => NoteEntry(
       id: json['id'] as String,
@@ -55,7 +62,8 @@ class NoteEntry {
       locationAddress: json['locationAddress'] as String? ?? '',
       locationUrl: json['locationUrl'] as String? ?? '',
       favorite: json['favorite'] as bool? ?? false,
-      imagePath: json['imagePath'] as String?);
+      imagePath: json['imagePath'] as String?,
+      updatedAt: json['updatedAt'] as String?);
 }
 
 @immutable
@@ -69,6 +77,7 @@ class PlannerEntry {
       this.priority = 1,
       this.done = false,
       this.notification = false,
+      this.showContent = true,
       this.repeat = 'none',
       this.reminderHour,
       this.reminderMinute});
@@ -76,6 +85,8 @@ class PlannerEntry {
   final DateTime? date;
   final int priority;
   final bool done, notification;
+  // Bật nhắc theo lịch; showContent quyết định có hiện nội dung trên khóa máy.
+  final bool showContent;
   // none, daily, weekly, monthly, or yearly.
   final String repeat;
   final int? reminderHour, reminderMinute;
@@ -86,6 +97,7 @@ class PlannerEntry {
           int? priority,
           bool? done,
           bool? notification,
+          bool? showContent,
           String? repeat,
           int? reminderHour,
           int? reminderMinute}) =>
@@ -98,6 +110,7 @@ class PlannerEntry {
           priority: priority ?? this.priority,
           done: done ?? this.done,
           notification: notification ?? this.notification,
+          showContent: showContent ?? this.showContent,
           repeat: repeat ?? this.repeat,
           reminderHour: reminderHour ?? this.reminderHour,
           reminderMinute: reminderMinute ?? this.reminderMinute);
@@ -110,6 +123,7 @@ class PlannerEntry {
         'priority': priority,
         'done': done,
         'notification': notification,
+        'showContent': showContent,
         'repeat': repeat,
         'reminderHour': reminderHour,
         'reminderMinute': reminderMinute
@@ -123,6 +137,7 @@ class PlannerEntry {
       priority: (json['priority'] as num?)?.toInt() ?? 1,
       done: json['done'] as bool? ?? false,
       notification: json['notification'] as bool? ?? false,
+      showContent: json['showContent'] as bool? ?? true,
       repeat: json['repeat'] as String? ?? 'none',
       reminderHour: (json['reminderHour'] as num?)?.toInt(),
       reminderMinute: (json['reminderMinute'] as num?)?.toInt());
@@ -457,19 +472,57 @@ class LocalStore extends ChangeNotifier {
   Set<String> get decodeFailures => Set.unmodifiable(_decodeFailures);
   String get alarmSound => _private['alarmSound'] as String? ?? 'alarm_gentle';
   int get alarmVolume => (_private['alarmVolume'] as num?)?.toInt() ?? 70;
+  DateTime? get lastUpdateCheck =>
+      DateTime.tryParse(_private['updateLastCheck'] as String? ?? '');
+  bool get autoUpdateCheck => _private['autoUpdateCheck'] as bool? ?? true;
   DateTime? get cycleStart =>
       DateTime.tryParse(_private['cycleStart'] as String? ?? '');
   int get cycleLength => (_private['cycleLength'] as num?)?.toInt() ?? 28;
 
+  /// Độ dài trung bình tính từ khoảng cách giữa các kỳ gần nhất.
+  ///
+  /// Cần ít nhất 2 kỳ; thiếu dữ liệu thì dùng [cycleLength]. Khoảng cách
+  /// ngoài 15–60 ngày bị bỏ qua để tránh một lần nhập sai làm lệch dự đoán.
+  int get averageCycleLength {
+    final starts = _cycles
+        .map((log) => DateTime(log.start.year, log.start.month, log.start.day))
+        .toList()
+      ..sort();
+    if (starts.length < 2) return cycleLength;
+    final gaps = <int>[];
+    for (var i = 1; i < starts.length; i++) {
+      final gap = starts[i].difference(starts[i - 1]).inDays;
+      if (gap >= 15 && gap <= 60) gaps.add(gap);
+    }
+    if (gaps.isEmpty) return cycleLength;
+    final average = gaps.reduce((a, b) => a + b) / gaps.length;
+    return average.round().clamp(21, 45);
+  }
+
   DateTime? get nextCycleDate {
     final start = cycleStart;
     if (start == null) return null;
+    final length = averageCycleLength;
     final today = DateTime(DateTime.now().year, DateTime.now().month, DateTime.now().day);
-    var next = DateTime(start.year, start.month, start.day + cycleLength);
+    var next = DateTime(start.year, start.month, start.day + length);
     while (next.isBefore(today)) {
-      next = DateTime(next.year, next.month, next.day + cycleLength);
+      next = DateTime(next.year, next.month, next.day + length);
     }
     return next;
+  }
+
+  /// Rụng trứng ước tính ≈ kỳ tiếp theo − 14 ngày (chỉ để tham khảo).
+  DateTime? get predictedOvulation =>
+      nextCycleDate?.subtract(const Duration(days: 14));
+
+  /// Cửa sổ tham khảo dễ thụ thai: quanh ngày rụng trứng ±2 ngày.
+  ({DateTime start, DateTime end})? get fertileWindow {
+    final ovulation = predictedOvulation;
+    if (ovulation == null) return null;
+    return (
+      start: ovulation.subtract(const Duration(days: 2)),
+      end: ovulation.add(const Duration(days: 2))
+    );
   }
 
   int? get daysUntilNextCycle {
@@ -653,11 +706,12 @@ class LocalStore extends ChangeNotifier {
   }
 
   Future<void> saveEntry(NoteEntry entry) async {
-    final i = _notes.indexWhere((e) => e.id == entry.id);
+    final saved = entry.copyWith(updatedAt: DateTime.now().toIso8601String());
+    final i = _notes.indexWhere((e) => e.id == saved.id);
     if (i < 0) {
-      _notes = [entry, ..._notes];
+      _notes = [saved, ..._notes];
     } else {
-      _notes[i] = entry;
+      _notes[i] = saved;
     }
     await _saveList(_notesKey, _notes, (e) => e.toJson());
   }
@@ -805,6 +859,17 @@ class LocalStore extends ChangeNotifier {
     if (volume != null) _private['alarmVolume'] = volume.clamp(0, 100);
     await _savePrivate();
     notifyListeners();
+  }
+
+  Future<void> saveAutoUpdateCheck(bool value) async {
+    _private['autoUpdateCheck'] = value;
+    await _savePrivate();
+    notifyListeners();
+  }
+
+  Future<void> markUpdateChecked() async {
+    _private['updateLastCheck'] = DateTime.now().toIso8601String();
+    await _savePrivate();
   }
 
   Future<void> saveCycle(DateTime? start, int length) async {
@@ -1010,7 +1075,9 @@ class LocalStore extends ChangeNotifier {
         'reminderHour': reminderHour,
         'reminderMinute': reminderMinute,
         'alarmSound': alarmSound,
-        'alarmVolume': alarmVolume
+        'alarmVolume': alarmVolume,
+        'autoUpdateCheck': autoUpdateCheck,
+        'updateLastCheck': lastUpdateCheck?.toIso8601String()
       },
     };
   }
@@ -1109,7 +1176,13 @@ class LocalStore extends ChangeNotifier {
           : 'alarm_gentle',
       'alarmVolume': settings['alarmVolume'] is num
           ? (settings['alarmVolume'] as num).toInt()
-          : 70
+          : 70,
+      'autoUpdateCheck': settings['autoUpdateCheck'] is bool
+          ? settings['autoUpdateCheck'] as bool
+          : true,
+      'updateLastCheck': settings['updateLastCheck'] is String
+          ? settings['updateLastCheck'] as String
+          : null
     };
     final seasonMonths = settings['seasonMonths'] is List
         ? (settings['seasonMonths'] as List)
@@ -1164,7 +1237,8 @@ class LocalStore extends ChangeNotifier {
                 locationAddress: note.locationAddress,
                 locationUrl: note.locationUrl,
                 favorite: note.favorite,
-                imagePath: await saveImageBytes(bytes)));
+                imagePath: await saveImageBytes(bytes),
+                updatedAt: note.updatedAt));
       }
       final restoredOutings = <OutingStop>[];
       for (final stop in outings) {
