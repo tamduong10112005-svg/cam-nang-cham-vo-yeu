@@ -1,51 +1,51 @@
 # Third-party notices and licenses
 
-This inventory is based on the committed `pubspec.yaml` and `pubspec.lock` snapshot. It records direct package dependencies and selected upstream license metadata. It is not a complete license bundle for the final APK/PWA.
+Tài liệu này liệt kê phụ thuộc trực tiếp của bản phát hành và trỏ tới tệp gộp giấy phép đầy đủ cho bộ phụ thuộc đã khóa trong `pubspec.lock`.
 
 ## Application license
 
-Original project code is licensed under PolyForm Noncommercial License 1.0.0 (see [LICENSE](LICENSE)). That license does not relicense dependencies, SDKs, platform components, bundled data, fonts, icons, or other third-party materials.
+Mã nguồn gốc của dự án thuộc PolyForm Noncommercial License 1.0.0 (xem [LICENSE](LICENSE)). Giấy phép này không chuyển quyền của các gói phụ thuộc, SDK, thành phần nền tảng, font/icon dữ liệu đi kèm.
 
-## Direct runtime dependencies
+## Giấy phép gộp cho bản dựng
 
-Versions are taken from the committed `pubspec.lock`. License labels are based on upstream pub.dev package license/metadata pages. Some package pages currently show a newer release than the locked version; verify the actual package archive used for each release.
+- Toàn bộ văn bản LICENSE/COPYING/NOTICE của các gói Pub trong `pubspec.lock` được gộp tại [THIRD_PARTY_LICENSES_FROM_PUB.txt](THIRD_PARTY_LICENSES_FROM_PUB.txt) (sinh từ bộ cache khóa chính xác khi build).
+- Chạy lại quá trình gộp sau `flutter pub upgrade` hoặc khi thay đổi `pubspec.lock`; tệp này không được áp giấy phép PolyForm.
 
-| Package | Locked version | Upstream license metadata | License/source |
-|---|---:|---|---|
-| shared_preferences | 2.5.3 | BSD-3-Clause | https://pub.dev/packages/shared_preferences/license |
-| material_ui | 1.11.1 | BSD-3-Clause | https://pub.dev/packages/material_ui |
-| flutter_local_notifications | 23.0.4 | BSD-3-Clause | https://pub.dev/packages/flutter_local_notifications/license |
-| timezone | 0.11.2 | BSD-2-Clause | https://pub.dev/packages/timezone/license |
-| flutter_timezone | 5.1.1 | Apache-2.0 | https://pub.dev/packages/flutter_timezone |
-| path_provider | 2.1.6 | BSD-3-Clause | https://pub.dev/packages/path_provider/license |
-| share_plus | 13.3.1 | BSD-3-Clause | https://pub.dev/packages/share_plus/license |
-| file_picker | 13.4.1 | MIT | https://pub.dev/packages/file_picker/license |
-| local_auth | 3.0.2 | BSD-3-Clause | https://pub.dev/packages/local_auth/license |
-| crypto | 3.0.8 | BSD-3-Clause | https://pub.dev/packages/crypto/license |
-| flutter_secure_storage | 11.2.0 | BSD-3-Clause | https://pub.dev/packages/flutter_secure_storage/license |
-| cryptography | 2.9.0 | Apache-2.0 | https://pub.dev/packages/cryptography/license |
-| image_picker | 1.2.4 | BSD-3-Clause; its published license bundle also contains Apache-2.0 terms for aFileChooser | https://pub.dev/packages/image_picker/license |
-| url_launcher | 6.3.3 | BSD-3-Clause | https://pub.dev/packages/url_launcher/license |
+## Direct runtime dependencies (theo `pubspec.lock`)
+
+| Package | Locked version | Nguồn giấy phép |
+|---|---:|---|
+| shared_preferences | 2.5.6 | BSD-3-Clause — xem bundle |
+| material_ui | 1.11.1 | BSD-3-Clause — xem bundle |
+| flutter_local_notifications | 23.0.4 | BSD-3-Clause — xem bundle |
+| timezone | 0.11.2 | BSD-2-Clause — xem bundle |
+| flutter_timezone | 5.1.1 | Apache-2.0 — xem bundle |
+| path_provider | 2.1.6 | BSD-3-Clause — xem bundle |
+| share_plus | 13.3.1 | BSD-3-Clause — xem bundle |
+| file_picker | 13.4.1 | MIT — xem bundle |
+| local_auth | 3.0.2 | BSD-3-Clause — xem bundle |
+| crypto | 3.0.8 | BSD-3-Clause — xem bundle |
+| flutter_secure_storage | 11.2.0 | BSD-3-Clause — xem bundle |
+| cryptography | 2.9.0 | Apache-2.0 — xem bundle |
+| image_picker | 1.2.4 | BSD-3-Clause (bundle nền tảng có thể kèm điều khoản Apache-2.0 cho aFileChooser) |
+| image | 4.13.1 | MIT — xem bundle |
+| url_launcher | 6.3.3 | BSD-3-Clause — xem bundle |
+| audioplayers | 6.8.1 | MIT — xem bundle |
 
 ## Development dependencies and SDK
 
-- `flutter_test` is supplied by the Flutter SDK.
-- `flutter_lints` 5.0.0 is a development dependency; verify and retain its upstream license if redistributing its source.
-- Flutter/Dart SDK, Android Gradle plugins, Android SDK components, browser APIs and operating-system frameworks have their own licenses and notices. They are not covered by this repository's PolyForm license.
+- `flutter_test`, `flutter_lints 5.0.0` thuộc công cụ phát triển; `flutter_lints` không đóng gói vào APK.
+- Flutter/Dart SDK, Android Gradle plugin, Android SDK và framework trình duyệt có giấy phép riêng (BSD/Apache) và không thuộc phạm vi PolyForm của repo.
 
-## Transitive dependencies and binary releases
+## Transitive dependencies
 
-The lockfile also resolves many transitive packages and platform-specific implementations. This first-pass document does not enumerate all of their license texts. Before distributing APKs or other binaries:
-
-1. Generate a full third-party notice bundle from the exact locked dependency set and build environment.
-2. Inspect Android, web and any other platform-specific notices included in the output.
-3. Include the required copyright notices, license texts and disclaimers in the distribution or accompanying documentation.
-4. Re-run the review whenever `pubspec.lock`, native Gradle/Pod dependencies or bundled assets change.
+Các gói trung gian và phần triển khai theo nền tảng (`audioplayers_android`, `shared_preferences_android`, `image_picker_android` …) được liệt kê đầy đủ trong tệp gộp; giữ nguyên nguyên văn thông báo giấy phép gốc, không thay thế bằng giấy phép của dự án.
 
 ## Assets and provenance
 
-The repository contains PNG and SVG files under `assets/`, `web/` and Android resource directories. Their presence in this repository does not itself establish authorship or redistribution rights. Confirm whether each asset is original, generated from an owned source, or third-party; record attribution/license/source before release. Do not apply PolyForm to assets unless their rights permit it.
+- Icon tĩnh (`web/icons`, PNG mipmap, vector adaptive mới) và tệp âm thanh báo thức trong `android/app/src/main/res/raw` / `assets/sounds` cần ghi rõ nguồn gốc trước khi phân phối thương mại; bản cá nhân/phi lợi nhuận giữ attribution theo từng gói.
+- Thay đổi asset phải cập nhật lại ghi chú nguồn trong tài liệu này.
 
 ## Scope and limitations
 
-This is a first-pass source/dependency inventory, not a legal opinion or certification of full third-party compliance. Package metadata can change; the exact license text in the package archive used for a release is the controlling evidence. Keep the original third-party license notices; never replace them with this project's PolyForm license.
+Đây là bản kiểm kê kèm văn bản giấy phép từ bản dựng; metadata trên pub.dev có thể mới hơn phiên bản khóa, văn bản trong chính gói được dùng là bằng chứng chính. Không dùng giấy phép dự án thay cho giấy phép bên thứ ba.

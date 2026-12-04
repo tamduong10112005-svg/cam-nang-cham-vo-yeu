@@ -16,7 +16,7 @@
 - Địa điểm có tên, địa chỉ và đường dẫn riêng. Mở bản đồ dùng đường dẫn nếu có; nếu không, tìm theo địa chỉ mà không nối tên quán vào truy vấn.
 - Chu kỳ lưu lịch sử, triệu chứng, tâm trạng và mức đau. Dự đoán tính theo độ dài trung bình của các kỳ gần nhất và có cửa sổ tham khảo quanh ngày rụng trứng; chỉ để tham khảo, không chẩn đoán và không dùng để tránh thai.
 - Nhắc nhở hỗ trợ lịch theo giờ/phút và lặp hằng ngày, hằng tuần, hằng tháng hoặc hằng năm; tìm kiếm, ẩn việc đã xong, và tách riêng "bật nhắc" với "hiện nội dung trên màn hình khóa".
-- Báo thức nằm trong tab Nhắc nhở: đặt giờ/phút, nhãn, lặp một lần, hằng ngày, theo thứ trong tuần, hằng tháng hoặc hằng năm; chọn âm thanh có nghe thử, chỉnh âm lượng và rung. Trên Android báo thức reo dạng thông báo toàn màn hình kể cả khi khóa máy; trên PWA chỉ reo khi tab đang mở.
+- Báo thức nằm trong tab Nhắc nhở: đặt giờ/phút, nhãn, lặp một lần, hằng ngày, theo thứ trong tuần, hằng tháng hoặc hằng năm; chọn âm thanh có nghe thử, chỉnh âm lượng và rung; có nút Ngủ thêm 10 phút và thẻ "Báo thức gần nhất" trên Trang chủ. Trên Android báo thức reo dạng thông báo toàn màn hình kể cả khi khóa máy; trên PWA chỉ reo khi tab đang mở.
 - Kỷ niệm hỗ trợ nhắc trước ngày; việc chăm sóc có ưu tiên và trạng thái; có thể quản lý tháng mùa mưa.
 - Lịch đi chơi cho phép tạo nhiều kế hoạch, sắp xếp lại thứ tự, thêm các điểm đến theo khung giờ, ghi chú, địa chỉ/liên kết, ảnh và chi phí; có tổng chi phí và chia sẻ lịch trình.
 - Hồ sơ có biệt danh, PIN, sinh trắc học nếu thiết bị hỗ trợ, sao lưu/khôi phục dữ liệu và cài đặt giao diện.
@@ -36,9 +36,9 @@
 
 ## Phát hành và cập nhật
 
-- Mã nguồn: [GitHub repository](https://github.com/tamduong10112005-svg/cam-nang-cham-vo-yeu).
+- Mã nguồn: [GitHub repository](https://github.com/tamduong10112005-svg/cam-nang-cham-vo-yeu); nhật ký thay đổi tại [CHANGELOG.md](CHANGELOG.md), chính sách bảo mật tại [SECURITY.md], giấy phép bên thứ ba tại [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
 - Mỗi Android release dùng tag phiên bản trùng với `version` trong `pubspec.yaml`: nếu `pubspec.yaml` ghi `1.0.12+13` thì tag là `v1.0.12` (bỏ phần `+build`). Workflow kiểm tra tag khớp phiên bản và dừng nếu lệch, sau đó chạy analyze/test rồi mới tạo release và đính kèm `app-release.apk`.
-- Ứng dụng Android có mục **Hồ sơ → Cập nhật ứng dụng** để kiểm tra release mới. Người dùng xác nhận cài đặt trên Android; ứng dụng không thể tự cài âm thầm.
+- Ứng dụng Android có mục **Hồ sơ → Cập nhật ứng dụng** để kiểm tra release mới. Tệp APK được đối chiếu SHA-256 với `digest` do GitHub công bố trước khi cài; sai mã kiểm tra sẽ bị từ chối. Người dùng xác nhận cài đặt trên Android; ứng dụng không thể tự cài âm thầm.
 - Workflow **Build and publish web app** tạo bản PWA và trang tải trên GitHub Pages từ nhánh `main`.
 - Khóa ký Android và mật khẩu là bí mật; không đưa `android/upload-keystore.jks`, `android/key.properties`, APK/AAB hoặc mật khẩu vào Git.
 
