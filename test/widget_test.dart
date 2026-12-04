@@ -7,7 +7,7 @@ import 'package:cam_nang_cham_vo_yeu/core/local_store.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  testWidgets('shows the Vietnamese five-tab home shell', (tester) async {
+  testWidgets('shows the Vietnamese six-tab home shell', (tester) async {
     SharedPreferences.setMockInitialValues({});
     FlutterSecureStorage.setMockInitialValues({});
     final store = LocalStore();
@@ -15,7 +15,7 @@ void main() {
     await tester.pumpWidget(LoveCareApp(store: store));
     final navigationBar =
         tester.widget<NavigationBar>(find.byType(NavigationBar));
-    expect(navigationBar.destinations, hasLength(5));
+    expect(navigationBar.destinations, hasLength(6));
     expect(find.text('Hôm nay yêu nàng nhé'), findsOneWidget);
   });
 }

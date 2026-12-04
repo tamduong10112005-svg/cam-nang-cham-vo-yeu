@@ -33,10 +33,14 @@ jobs:
         with:
           channel: stable
           cache: true
+      - name: Install dependencies
+        run: flutter pub get
+      - name: Analyze
+        run: flutter analyze
+      - name: Run tests
+        run: flutter test
       - name: Build iPhone and web app
-        run: |
-          flutter pub get
-          flutter build web --release --base-href /cam-nang-cham-vo-yeu/app/ --dart-define=UPDATE_REPOSITORY=${{ github.repository }}
+        run: flutter build web --release --base-href /cam-nang-cham-vo-yeu/app/ --dart-define=UPDATE_REPOSITORY=${{ github.repository }}
       - name: Assemble website
         run: |
           mkdir -p public/app

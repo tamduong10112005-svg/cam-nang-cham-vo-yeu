@@ -32,7 +32,7 @@
 ## Phát hành và cập nhật
 
 - Mã nguồn: [GitHub repository](https://github.com/tamduong10112005-svg/cam-nang-cham-vo-yeu).
-- Mỗi Android release dùng tag phiên bản như `v1.0.7`; workflow **Build and publish Android release** tạo và đính kèm `app-release.apk`.
+- Mỗi Android release dùng tag phiên bản trùng với `version` trong `pubspec.yaml`: nếu `pubspec.yaml` ghi `1.0.11+12` thì tag là `v1.0.11` (bỏ phần `+build`). Workflow kiểm tra tag khớp phiên bản và dừng nếu lệch, sau đó chạy analyze/test rồi mới tạo release và đính kèm `app-release.apk`.
 - Ứng dụng Android có mục **Hồ sơ → Cập nhật ứng dụng** để kiểm tra release mới. Người dùng xác nhận cài đặt trên Android; ứng dụng không thể tự cài âm thầm.
 - Workflow **Build and publish web app** tạo bản PWA và trang tải trên GitHub Pages từ nhánh `main`.
 - Khóa ký Android và mật khẩu là bí mật; không đưa `android/upload-keystore.jks`, `android/key.properties`, APK/AAB hoặc mật khẩu vào Git.
@@ -42,9 +42,13 @@
 ```powershell
 flutter pub get
 flutter analyze
+flutter test
 flutter build apk --release --dart-define=UPDATE_REPOSITORY=tamduong10112005-svg/cam-nang-cham-vo-yeu
 flutter build web --release --base-href /cam-nang-cham-vo-yeu/app/ --dart-define=UPDATE_REPOSITORY=tamduong10112005-svg/cam-nang-cham-vo-yeu
 ```
+
+- Môi trường đã kiểm thử: Flutter stable 3.50.x (Dart 3.14) và JDK 21. AGP 9.x dùng lint engine biên dịch cho Java 21; build APK trên JDK 17 sẽ lỗi `NoSuchMethodError` ở `lintVitalAnalyzeRelease`, nên đặt `JAVA_HOME` trỏ tới JDK 21 trước khi build.
+- Cả hai workflow trên GitHub đều chạy `flutter pub get`, `flutter analyze` và `flutter test` trước bước build; job dừng ngay nếu analyze hoặc test đỏ.
 
 - APK được tạo ở `build/app/outputs/flutter-apk/app-release.apk`.
 - Bản web được tạo trong `build/web/`.

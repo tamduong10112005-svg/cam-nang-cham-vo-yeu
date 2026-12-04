@@ -10,6 +10,10 @@ import 'local_store.dart';
 class NotificationService {
   NotificationService._();
   static final instance = NotificationService._();
+
+  /// Dải ID bắt đầu dành cho báo thức (Phase 2). `cancelAll()` hủy mọi ID đã
+  /// lên lịch nên `reschedule` cũng dọn sạch dải này khi xóa dữ liệu.
+  static const int alarmIdBase = 2000000000;
   final FlutterLocalNotificationsPlugin _plugin =
       FlutterLocalNotificationsPlugin();
   final List<Timer> _webTimers = [];

@@ -4,10 +4,10 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: Existing or new release tag, for example v1.0.8
+        description: Tag phát hành, phải khớp phiên bản trong pubspec.yaml (ví dụ v1.0.11)
         required: true
         type: string
-        default: 'v1.0.8'
+        default: 'v1.0.11'
 
 permissions:
   contents: write
@@ -78,8 +78,14 @@ jobs:
           fi
           exit 0
 
-      - name: Fetch dependencies
+      - name: Install dependencies
         run: flutter pub get
+
+      - name: Analyze
+        run: flutter analyze
+
+      - name: Run tests
+        run: flutter test
 
       - name: Build signed APK
         run: flutter build apk --release --verbose --dart-define=UPDATE_REPOSITORY=${{ github.repository }}

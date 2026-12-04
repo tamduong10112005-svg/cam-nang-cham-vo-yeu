@@ -720,9 +720,7 @@ Khi mở địa điểm, địa chỉ hoặc link bạn chọn được chuyển
 
 Thông báo lịch có thể hiển thị tiêu đề và ghi chú bạn đã nhập trên màn hình khóa, tùy cài đặt thiết bị. Tắt hiển thị nội dung trong cài đặt thông báo của Android nếu bạn muốn ẩn.
 
-Bạn có thể xóa dữ liệu trong ứng dụng hoặc gỡ ứng dụng. Tệp sao lưu đã xuất cần được xóa riêng. Dữ liệu chu kỳ chỉ là ước tính, không phải biện pháp tránh thai hay tư vấn y tế. Ứng dụng không phải thiết bị y tế, không chẩn đoán, điều trị, chữa khỏi hoặc phòng ngừa bệnh. Hãy hỏi chuyên gia y tế về tư vấn, chẩn đoán hoặc điều trị.
-
-Liên hệ nhà phát triển: [thêm địa chỉ email hỗ trợ trước khi phát hành].'''))),
+Bạn có thể xóa dữ liệu trong ứng dụng hoặc gỡ ứng dụng. Tệp sao lưu đã xuất cần được xóa riêng. Dữ liệu chu kỳ chỉ là ước tính, không phải biện pháp tránh thai hay tư vấn y tế. Ứng dụng không phải thiết bị y tế, không chẩn đoán, điều trị, chữa khỏi hoặc phòng ngừa bệnh. Hãy hỏi chuyên gia y tế về tư vấn, chẩn đoán hoặc điều trị.'''))),
             actions: [
               TextButton(
                   onPressed: () => Navigator.pop(context),
@@ -954,6 +952,13 @@ Liên hệ nhà phát triển: [thêm địa chỉ email hỗ trợ trước khi
                     child: const Text('Xóa dữ liệu'))
               ],
             ));
-    if (clear == true) await store.clearAll();
+    if (clear != true) return;
+    await store.clearAll();
+    // Xóa dữ liệu xong phải hủy toàn bộ lịch đã lên (gồm dải báo thức Phase 2).
+    await NotificationService.instance.reschedule(store);
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Đã xóa dữ liệu trên thiết bị này.')));
+    }
   }
 }

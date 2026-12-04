@@ -11,7 +11,6 @@ class HomePage extends StatelessWidget {
         animation: store,
         builder: (context, _) {
           final now = DateTime.now();
-          final next = store.nextCycleDate;
           final until = store.daysUntilNextCycle;
           final todayTasks = store.planner.where((entry) {
             final date = entry.date;
