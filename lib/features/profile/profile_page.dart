@@ -323,7 +323,7 @@ class ProfilePage extends StatelessWidget {
   static String _themeModeLabel(String value) => switch (value) {
         'light' => 'Nền sáng (trắng) – chữ tối',
         'dark' => 'Nền tối (đen) – chữ sáng',
-        _ => 'Theo chế độ của điện thoại',
+        _ => 'Nền sáng (trắng) – chữ tối',
       };
 
   Future<void> _chooseThemeMode(BuildContext context) async {
@@ -331,7 +331,6 @@ class ProfilePage extends StatelessWidget {
       context: context,
       builder: (dialogContext) {
         final options = <(String, String, IconData)>[
-          ('system', 'Theo hệ thống', Icons.settings_suggest_outlined),
           ('light', 'Sáng – nền trắng', Icons.light_mode_outlined),
           ('dark', 'Tối – nền đen', Icons.dark_mode_outlined),
         ];
@@ -471,7 +470,8 @@ class ProfilePage extends StatelessWidget {
                         ListTile(
                             contentPadding: EdgeInsets.zero,
                             title: const Text('Màu chữ'),
-                            leading: CircleAvatar(backgroundColor: Color(color)),
+                            leading:
+                                CircleAvatar(backgroundColor: Color(color)),
                             trailing: const Icon(Icons.colorize),
                             onTap: () async {
                               final chosen = await _pickAnyColor(
@@ -798,7 +798,8 @@ class ProfilePage extends StatelessWidget {
                   width: 440,
                   height: 480,
                   child: SingleChildScrollView(
-                      child: Text('''Cẩm nang chăm vợ yêu lưu thông tin bạn nhập trên thiết bị này, gồm biệt danh, ghi chú, ảnh, kế hoạch, báo thức và dữ liệu chu kỳ. $storage
+                      child: Text(
+                          '''Cẩm nang chăm vợ yêu lưu thông tin bạn nhập trên thiết bị này, gồm biệt danh, ghi chú, ảnh, kế hoạch, báo thức và dữ liệu chu kỳ. $storage
 
 Ứng dụng không gửi dữ liệu lên máy chủ, không dùng quảng cáo, phân tích theo dõi hoặc AI. Ứng dụng không đọc dữ liệu sức khỏe từ Health Connect. Xác thực vân tay/khuôn mặt do hệ điều hành xử lý; ứng dụng chỉ nhận kết quả xác thực.
 

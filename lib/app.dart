@@ -23,9 +23,8 @@ class LoveCareApp extends StatelessWidget {
         final accent = Color(store.themeColorValue);
         final textColor = Color(store.textColorValue);
         final themeMode = switch (store.themeModeSetting) {
-          'light' => ThemeMode.light,
           'dark' => ThemeMode.dark,
-          _ => ThemeMode.system,
+          _ => ThemeMode.light,
         };
         return MaterialApp(
           title: 'Cẩm nang chăm vợ yêu',
@@ -80,9 +79,8 @@ class LoveCareApp extends StatelessWidget {
               borderSide: BorderSide.none)),
       navigationBarTheme: NavigationBarThemeData(
           backgroundColor: surface,
-          indicatorColor: dark
-              ? accent.withValues(alpha: .3)
-              : const Color(0xFFF5DCE5)),
+          indicatorColor:
+              dark ? accent.withValues(alpha: .3) : const Color(0xFFF5DCE5)),
     );
   }
 }

@@ -4,6 +4,12 @@
 
 ## [Unreleased]
 
+## [1.0.13] — 2026-12-10
+- Chọn giao diện sáng hoặc tối ngay trong Hồ sơ; mặc định dùng giao diện sáng, không phụ thuộc chế độ điện thoại.
+- Nội dung chia sẻ lịch trình giữ đúng thứ tự khung giờ đang hiển thị trong app.
+
+## [1.0.12] — 2026-12-04
+
 ### Bảo mật
 - APK cập nhật đối chiếu SHA-256 với `digest` GitHub công bố trước khi cài; sai hash sẽ xóa tệp và từ chối cài.
 - Khôi phục sao lưu: validate toàn bộ dữ liệu trước khi ghi đè; ảnh/hồ sơ cũ được giữ nguyên khi tệp sao lưu sai định dạng.
@@ -36,7 +42,9 @@
 ## [1.0.8] trở về trước
 - Các bản xây dựng nền tảng: mã hóa AES-GCM danh sách dữ liệu, PIN PBKDF2 và khóa sinh trắc học, sao lưu/khôi phục, lịch chu kỳ tham khảo, danh sách điểm hẹn và sổ tay yêu thích, bản PWA cho iPhone.
 
-[Unreleased]: https://github.com/tamduong10112005-svg/cam-nang-cham-vo-yeu/compare/v1.0.11...HEAD
+[Unreleased]: https://github.com/tamduong10112005-svg/cam-nang-cham-vo-yeu/compare/v1.0.13...HEAD
+[1.0.13]: https://github.com/tamduong10112005-svg/cam-nang-cham-vo-yeu/releases/tag/v1.0.13
+[1.0.12]: https://github.com/tamduong10112005-svg/cam-nang-cham-vo-yeu/releases/tag/v1.0.12
 [1.0.11]: https://github.com/tamduong10112005-svg/cam-nang-cham-vo-yeu/releases/tag/v1.0.11
 [1.0.10]: https://github.com/tamduong10112005-svg/cam-nang-cham-vo-yeu/releases/tag/v1.0.10
 [1.0.9]: https://github.com/tamduong10112005-svg/cam-nang-cham-vo-yeu/releases/tag/v1.0.9

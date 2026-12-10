@@ -303,8 +303,8 @@ DateTime? nextOccurrence(AlarmEntry alarm, DateTime now) {
       for (var offset = 0; offset <= 8; offset++) {
         final year = now.year + offset;
         final lastDay = DateTime(year, month + 1, 0).day;
-        final candidate = DateTime(
-            year, month, dayOfMonth.clamp(1, lastDay), hour, minute);
+        final candidate =
+            DateTime(year, month, dayOfMonth.clamp(1, lastDay), hour, minute);
         if (candidate.isAfter(now)) return candidate;
       }
       return null;
@@ -464,6 +464,19 @@ class LocalStore extends ChangeNotifier {
   List<NoteEntry> get notes => List.unmodifiable(_notes);
   List<PlannerEntry> get planner => List.unmodifiable(_planner);
   List<OutingStop> get outings => List.unmodifiable(_outings);
+  List<OutingStop> orderedOutingStops(String tripId) =>
+      _outings.where((stop) => stop.tripId == tripId).toList()
+        ..sort((a, b) {
+          if (a.sequence != null && b.sequence != null) {
+            return a.sequence!.compareTo(b.sequence!);
+          }
+          final aOrder = int.tryParse(a.id);
+          final bOrder = int.tryParse(b.id);
+          if (aOrder != null && bOrder != null) {
+            return aOrder.compareTo(bOrder);
+          }
+          return a.id.compareTo(b.id);
+        });
   List<OutingTrip> get outingTrips => List.unmodifiable(_outingTrips);
   List<CycleLog> get cycles => List.unmodifiable(_cycles);
   List<AlarmEntry> get alarms => List.unmodifiable(_alarms);
@@ -503,7 +516,8 @@ class LocalStore extends ChangeNotifier {
     final start = cycleStart;
     if (start == null) return null;
     final length = averageCycleLength;
-    final today = DateTime(DateTime.now().year, DateTime.now().month, DateTime.now().day);
+    final today =
+        DateTime(DateTime.now().year, DateTime.now().month, DateTime.now().day);
     var next = DateTime(start.year, start.month, start.day + length);
     while (next.isBefore(today)) {
       next = DateTime(next.year, next.month, next.day + length);
@@ -528,9 +542,11 @@ class LocalStore extends ChangeNotifier {
   int? get daysUntilNextCycle {
     final next = nextCycleDate;
     if (next == null) return null;
-    final today = DateTime(DateTime.now().year, DateTime.now().month, DateTime.now().day);
+    final today =
+        DateTime(DateTime.now().year, DateTime.now().month, DateTime.now().day);
     return next.difference(today).inDays;
   }
+
   String get nickname => _private['nickname'] as String? ?? '';
   int get themeColorValue =>
       (_private['themeColor'] as num?)?.toInt() ?? 0xFFB85F7D;
@@ -539,7 +555,7 @@ class LocalStore extends ChangeNotifier {
   String get fontFamily => _private['fontFamily'] as String? ?? 'Roboto';
   String get themeModeSetting {
     final value = _private['themeMode'] as String?;
-    return const {'system', 'light', 'dark'}.contains(value) ? value! : 'system';
+    return const {'light', 'dark'}.contains(value) ? value! : 'light';
   }
 
   String get homeGreeting =>
@@ -628,9 +644,10 @@ class LocalStore extends ChangeNotifier {
     _notes = (await _decodeList(_notesKey, NoteEntry.fromJson)) ?? _notes;
     _planner =
         (await _decodeList(_plannerKey, PlannerEntry.fromJson)) ?? _planner;
-    _outings = (await _decodeList(_outingsKey, OutingStop.fromJson)) ?? _outings;
-    _outingTrips =
-        (await _decodeList(_outingTripsKey, OutingTrip.fromJson)) ?? _outingTrips;
+    _outings =
+        (await _decodeList(_outingsKey, OutingStop.fromJson)) ?? _outings;
+    _outingTrips = (await _decodeList(_outingTripsKey, OutingTrip.fromJson)) ??
+        _outingTrips;
     if (_outingTrips.isEmpty && _outings.isNotEmpty) {
       const legacyId = 'legacy-outing-plan';
       _outingTrips = const [OutingTrip(id: legacyId, name: 'Chuyến đi đã lưu')];
@@ -842,8 +859,8 @@ class LocalStore extends ChangeNotifier {
     } else {
       _alarms[index] = alarm;
     }
-    _alarms.sort((a, b) =>
-        (a.hour * 60 + a.minute).compareTo(b.hour * 60 + b.minute));
+    _alarms.sort(
+        (a, b) => (a.hour * 60 + a.minute).compareTo(b.hour * 60 + b.minute));
     await _saveList(_alarmsKey, _alarms, (e) => e.toJson());
   }
 
@@ -949,7 +966,7 @@ class LocalStore extends ChangeNotifier {
 
   Future<void> saveThemeMode(String value) async {
     _private['themeMode'] =
-        const {'system', 'light', 'dark'}.contains(value) ? value : 'system';
+        const {'light', 'dark'}.contains(value) ? value : 'light';
     await _savePrivate();
     notifyListeners();
   }
@@ -1179,10 +1196,9 @@ class LocalStore extends ChangeNotifier {
           ? settings['fontFamily'] as String
           : 'Roboto',
       'themeMode': settings['themeMode'] is String &&
-              const {'system', 'light', 'dark'}
-                  .contains(settings['themeMode'] as String)
+              const {'light', 'dark'}.contains(settings['themeMode'] as String)
           ? settings['themeMode'] as String
-          : 'system',
+          : 'light',
       'homeGreeting': settings['homeGreeting'] is String
           ? settings['homeGreeting'] as String
           : 'Hôm nay yêu nàng nhé',
@@ -1295,11 +1311,12 @@ class LocalStore extends ChangeNotifier {
       }
       for (final group in _notificationGroups) {
         if (notificationSettings[group] is bool) {
-          await _prefs.setBool('notifications.$group.v1',
-              notificationSettings[group] as bool);
+          await _prefs.setBool(
+              'notifications.$group.v1', notificationSettings[group] as bool);
         }
       }
-      await _prefs.setBool(_reminderKey,
+      await _prefs.setBool(
+          _reminderKey,
           settings['remindersEnabled'] is bool
               ? settings['remindersEnabled'] as bool
               : false);

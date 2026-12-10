@@ -101,8 +101,7 @@ class _OutingsPageState extends State<OutingsPage> {
       });
 
   Widget _tripCard(OutingTrip trip, int index, int count) {
-    final stops =
-        widget.store.outings.where((stop) => stop.tripId == trip.id).toList();
+    final stops = widget.store.orderedOutingStops(trip.id);
     final total = stops.fold<int>(0, (sum, stop) => sum + stop.cost);
     return Padding(
         padding: const EdgeInsets.only(bottom: 12),
@@ -243,20 +242,7 @@ class _OutingDetailPageState extends State<_OutingDetailPage> {
   Widget build(BuildContext context) => AnimatedBuilder(
       animation: widget.store,
       builder: (context, _) {
-        final stops = widget.store.outings
-            .where((stop) => stop.tripId == widget.trip.id)
-            .toList()
-          ..sort((a, b) {
-            if (a.sequence != null && b.sequence != null) {
-              return a.sequence!.compareTo(b.sequence!);
-            }
-            final aOrder = int.tryParse(a.id);
-            final bOrder = int.tryParse(b.id);
-            if (aOrder != null && bOrder != null) {
-              return aOrder.compareTo(bOrder);
-            }
-            return a.id.compareTo(b.id);
-          });
+        final stops = widget.store.orderedOutingStops(widget.trip.id);
         final totalCost = stops.fold<int>(0, (sum, stop) => sum + stop.cost);
         return Scaffold(
           backgroundColor: Colors.transparent,
@@ -443,19 +429,7 @@ class _OutingDetailPageState extends State<_OutingDetailPage> {
                   ],
                 )));
     if (chosen == null || chosen == currentIndex + 1) return;
-    final ordered = widget.store.outings
-        .where((item) => item.tripId == widget.trip.id)
-        .toList()
-      ..sort((a, b) {
-        if (a.sequence != null && b.sequence != null) {
-          return a.sequence!.compareTo(b.sequence!);
-        }
-        final first = int.tryParse(a.id);
-        final second = int.tryParse(b.id);
-        return first != null && second != null
-            ? first.compareTo(second)
-            : a.id.compareTo(b.id);
-      });
+    final ordered = widget.store.orderedOutingStops(widget.trip.id);
     ordered.removeWhere((item) => item.id == stop.id);
     ordered.insert(chosen - 1, stop);
     await widget.store.reorderOutingStops(

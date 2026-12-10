@@ -37,7 +37,7 @@
 ## Phát hành và cập nhật
 
 - Mã nguồn: [GitHub repository](https://github.com/tamduong10112005-svg/cam-nang-cham-vo-yeu); nhật ký thay đổi tại [CHANGELOG.md](CHANGELOG.md), chính sách bảo mật tại [SECURITY.md], giấy phép bên thứ ba tại [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
-- Mỗi Android release dùng tag phiên bản trùng với `version` trong `pubspec.yaml`: nếu `pubspec.yaml` ghi `1.0.12+13` thì tag là `v1.0.12` (bỏ phần `+build`). Workflow kiểm tra tag khớp phiên bản và dừng nếu lệch, sau đó chạy analyze/test rồi mới tạo release và đính kèm `app-release.apk`.
+- Mỗi Android release dùng tag phiên bản trùng với `version` trong `pubspec.yaml`: nếu `pubspec.yaml` ghi `1.0.13+14` thì tag là `v1.0.13` (bỏ phần `+build`). Workflow kiểm tra tag khớp phiên bản và dừng nếu lệch, sau đó chạy analyze/test rồi mới tạo release và đính kèm `app-release.apk`.
 - Ứng dụng Android có mục **Hồ sơ → Cập nhật ứng dụng** để kiểm tra release mới. Tệp APK được đối chiếu SHA-256 với `digest` do GitHub công bố trước khi cài; sai mã kiểm tra sẽ bị từ chối. Người dùng xác nhận cài đặt trên Android; ứng dụng không thể tự cài âm thầm.
 - Workflow **Build and publish web app** tạo bản PWA và trang tải trên GitHub Pages từ nhánh `main`.
 - Khóa ký Android và mật khẩu là bí mật; không đưa `android/upload-keystore.jks`, `android/key.properties`, APK/AAB hoặc mật khẩu vào Git.

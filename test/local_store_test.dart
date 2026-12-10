@@ -1,4 +1,4 @@
-﻿import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:cam_nang_cham_vo_yeu/core/local_store.dart';
@@ -39,7 +39,8 @@ void main() {
     expect(reopened.cycles.single.start, DateTime(2026, 11, 10));
 
     expect(reopened.nextCycleDate, isNotNull);
-    final today = DateTime(DateTime.now().year, DateTime.now().month, DateTime.now().day);
+    final today =
+        DateTime(DateTime.now().year, DateTime.now().month, DateTime.now().day);
     expect(reopened.nextCycleDate!.isBefore(today), isFalse);
     expect(reopened.daysUntilNextCycle, greaterThanOrEqualTo(0));
   });
@@ -49,8 +50,8 @@ void main() {
     await store.initialize();
     await store.saveEntry(
         const NoteEntry(id: 'n', title: 'TrÃ  Ä‘Ã o', category: 'MÃ³n Äƒn'));
-    await store.savePlanner(
-        const PlannerEntry(id: 'p', kind: 'Viá»‡c chÄƒm sÃ³c', title: 'Mua hoa'));
+    await store.savePlanner(const PlannerEntry(
+        id: 'p', kind: 'Viá»‡c chÄƒm sÃ³c', title: 'Mua hoa'));
     await store.saveNotificationGroup('anniversary', true);
     await store.saveNotificationGroup('task', true);
     await store.saveReminderHour(9);
@@ -75,7 +76,8 @@ void main() {
     await store.saveCycleLog(CycleLog(id: 'b', start: DateTime(2026, 9, 29)));
     await store.saveCycleLog(CycleLog(id: 'c', start: DateTime(2026, 10, 28)));
     expect(store.averageCycleLength, 29);
-    expect(store.cycleLength, 28, reason: 'GiÃ¡ trá»‹ cÃ i Ä‘áº·t khÃ´ng bá»‹ ghi Ä‘Ã¨.');
+    expect(store.cycleLength, 28,
+        reason: 'GiÃ¡ trá»‹ cÃ i Ä‘áº·t khÃ´ng bá»‹ ghi Ä‘Ã¨.');
   });
 
   test('nextCycleDate uses the averaged length and stays in the future',
@@ -113,8 +115,11 @@ void main() {
   });
 
   test('planner entries keep showContent with backward-compatible default', () {
-    final legacy = PlannerEntry.fromJson(
-        <String, dynamic>{'id': 'p', 'kind': 'Ká»· niá»‡m', 'title': 'NgÃ y cÆ°á»›i'});
+    final legacy = PlannerEntry.fromJson(<String, dynamic>{
+      'id': 'p',
+      'kind': 'Ká»· niá»‡m',
+      'title': 'NgÃ y cÆ°á»›i'
+    });
     expect(legacy.showContent, isTrue);
     expect(legacy.toJson()['showContent'], isTrue);
     expect(legacy.copyWith(showContent: false).showContent, isFalse);
@@ -137,6 +142,7 @@ void main() {
   test('theme mode stays in backup and rejects invalid values', () async {
     final store = LocalStore();
     await store.initialize();
+    expect(store.themeModeSetting, 'light');
     await store.saveThemeMode('dark');
     expect(store.themeModeSetting, 'dark');
 
@@ -151,6 +157,24 @@ void main() {
     final invalid = LocalStore();
     await invalid.initialize();
     await invalid.saveThemeMode('khong-hop-le');
-    expect(invalid.themeModeSetting, 'system');
+    expect(invalid.themeModeSetting, 'light');
+    await invalid.saveThemeMode('system');
+    expect(invalid.themeModeSetting, 'light');
+  });
+
+  test('outing stops use the same saved order for display and sharing',
+      () async {
+    final store = LocalStore();
+    await store.initialize();
+    await store.saveOutingStop(const OutingStop(
+        id: '1', tripId: 'trip', timeRange: '18h-20h', place: 'Buffet'));
+    await store.saveOutingStop(const OutingStop(
+        id: '2',
+        tripId: 'trip',
+        timeRange: '16h30-16h45',
+        place: 'Trường Báo'));
+    await store.reorderOutingStops('trip', ['2', '1']);
+    expect(store.orderedOutingStops('trip').map((stop) => stop.id).toList(),
+        ['2', '1']);
   });
 }

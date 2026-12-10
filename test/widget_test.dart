@@ -18,4 +18,25 @@ void main() {
     expect(navigationBar.destinations, hasLength(6));
     expect(find.text('Hôm nay yêu nàng nhé'), findsOneWidget);
   });
+
+  testWidgets('theme can be changed inside the app', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    FlutterSecureStorage.setMockInitialValues({});
+    final store = LocalStore();
+    await store.initialize();
+    await tester.pumpWidget(LoveCareApp(store: store));
+    expect(Theme.of(tester.element(find.byType(NavigationBar))).brightness,
+        Brightness.light);
+
+    await tester.tap(find.text('Hồ sơ'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Chế độ sáng / tối'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Tối – nền đen'));
+    await tester.pumpAndSettle();
+
+    expect(store.themeModeSetting, 'dark');
+    expect(Theme.of(tester.element(find.byType(NavigationBar))).brightness,
+        Brightness.dark);
+  });
 }
