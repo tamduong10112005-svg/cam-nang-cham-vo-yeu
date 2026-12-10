@@ -57,5 +57,9 @@ Future<List<int>?> readImage(String path) async {
 bool imageExists(String path) => File(path).existsSync();
 
 Widget imageWidget(String path,
-        {double? width, double? height, BoxFit fit = BoxFit.cover}) =>
-    Image.file(File(path), width: width, height: height, fit: fit);
+        {double? width,
+        double? height,
+        BoxFit fit = BoxFit.cover,
+        ImageErrorWidgetBuilder? errorBuilder}) =>
+    Image.file(File(path),
+        width: width, height: height, fit: fit, errorBuilder: errorBuilder);

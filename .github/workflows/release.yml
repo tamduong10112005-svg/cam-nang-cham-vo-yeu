@@ -4,10 +4,10 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: Tag phát hành, phải khớp phiên bản trong pubspec.yaml (ví dụ v1.0.13)
+        description: Tag phát hành, phải khớp phiên bản trong pubspec.yaml (ví dụ v1.0.14)
         required: true
         type: string
-        default: 'v1.0.13'
+        default: 'v1.0.14'
   push:
     tags:
       - 'v*'

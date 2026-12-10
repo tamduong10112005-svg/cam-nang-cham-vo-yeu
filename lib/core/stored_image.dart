@@ -12,5 +12,9 @@ Future<List<int>?> readStoredImage(String path) => platform.readImage(path);
 bool storedImageExists(String path) => platform.imageExists(path);
 
 Widget storedImageWidget(String path,
-        {double? width, double? height, BoxFit fit = BoxFit.cover}) =>
-    platform.imageWidget(path, width: width, height: height, fit: fit);
+        {double? width,
+        double? height,
+        BoxFit fit = BoxFit.cover,
+        ImageErrorWidgetBuilder? errorBuilder}) =>
+    platform.imageWidget(path,
+        width: width, height: height, fit: fit, errorBuilder: errorBuilder);

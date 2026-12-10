@@ -1,7 +1,7 @@
 name: cam_nang_cham_vo_yeu
 description: Cẩm nang chăm sóc và đồng hành cùng vợ, lưu dữ liệu trên thiết bị.
 publish_to: none
-version: 1.0.13+14
+version: 1.0.14+15
 environment:
   sdk: '>=3.4.0 <4.0.0'
 dependencies:
@@ -31,4 +31,46 @@ flutter:
   uses-material-design: true
   assets:
     - assets/sounds/
+    - assets/fonts/tinos/OFL.txt
+    - assets/fonts/alfaslabone/OFL.txt
+    - assets/fonts/nunitosans/OFL.txt
+    - assets/fonts/coiny/OFL.txt
+    - assets/fonts/patrickhand/OFL.txt
+    - assets/fonts/jura/OFL.txt
+    - assets/fonts/bevan/OFL.txt
+    - assets/fonts/sigmarone/OFL.txt
+  fonts:
+    - family: Tinos
+      fonts:
+        - asset: assets/fonts/tinos/Tinos-Regular.ttf
+        - asset: assets/fonts/tinos/Tinos-Bold.ttf
+          weight: 700
+        - asset: assets/fonts/tinos/Tinos-Italic.ttf
+          style: italic
+        - asset: assets/fonts/tinos/Tinos-BoldItalic.ttf
+          weight: 700
+          style: italic
+    - family: Alfa Slab One
+      fonts:
+        - asset: assets/fonts/alfaslabone/AlfaSlabOne-Regular.ttf
+    - family: Nunito Sans
+      fonts:
+        - asset: assets/fonts/nunitosans/NunitoSans.ttf
+    - family: Coiny
+      fonts:
+        - asset: assets/fonts/coiny/Coiny-Regular.ttf
+    - family: Patrick Hand
+      fonts:
+        - asset: assets/fonts/patrickhand/PatrickHand-Regular.ttf
+    - family: Jura
+      fonts:
+        - asset: assets/fonts/jura/Jura.ttf
+    - family: Bevan
+      fonts:
+        - asset: assets/fonts/bevan/Bevan-Regular.ttf
+        - asset: assets/fonts/bevan/Bevan-Italic.ttf
+          style: italic
+    - family: Sigmar One
+      fonts:
+        - asset: assets/fonts/sigmarone/SigmarOne-Regular.ttf
 

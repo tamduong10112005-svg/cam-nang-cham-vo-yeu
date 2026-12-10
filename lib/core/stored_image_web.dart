@@ -63,6 +63,9 @@ Future<List<int>?> readImage(String path) async {
 bool imageExists(String path) => path.startsWith('data:image/');
 
 Widget imageWidget(String path,
-        {double? width, double? height, BoxFit fit = BoxFit.cover}) =>
+        {double? width,
+        double? height,
+        BoxFit fit = BoxFit.cover,
+        ImageErrorWidgetBuilder? errorBuilder}) =>
     Image.memory(Uint8List.fromList(base64Decode(path.split(',').last)),
-        width: width, height: height, fit: fit);
+        width: width, height: height, fit: fit, errorBuilder: errorBuilder);

@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:local_auth/local_auth.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../core/alarm_service.dart';
@@ -19,6 +20,23 @@ class ProfilePage extends StatelessWidget {
   /// Đọc versionName thật từ hệ điều hành một lần duy nhất.
   /// Không hardcode để bản cài luôn hiển thị đúng phiên bản.
   static final Future<String> _versionName = AppUpdateService.currentVersion;
+  static const updateCheckInterval = Duration(hours: 5);
+  static bool _updateCheckInProgress = false;
+  static const _fonts = <String, String>{
+    'Roboto': 'Roboto',
+    'Noto Sans': 'Noto Sans',
+    'serif': 'Serif',
+    'sans-serif': 'Sans serif',
+    'monospace': 'Monospace',
+    'Tinos': 'Tinos',
+    'Alfa Slab One': 'Alfa Slab One',
+    'Nunito Sans': 'Nunito Sans',
+    'Coiny': 'Coiny',
+    'Patrick Hand': 'Patrick Hand',
+    'Jura': 'Jura',
+    'Bevan': 'Bevan',
+    'Sigmar One': 'Sigmar One',
+  };
   static const _themeColors = <(String, int)>[
     ('Hồng', 0xFFB85F7D),
     ('Tím', 0xFF8156C5),
@@ -67,6 +85,18 @@ class ProfilePage extends StatelessWidget {
                           'Tùy chỉnh'),
                       trailing: const Icon(Icons.chevron_right),
                       onTap: () => _chooseThemeColor(context))),
+              const SizedBox(height: 10),
+              SoftCard(
+                  child: ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: const Icon(Icons.wallpaper_outlined),
+                      title: const Text('Ảnh nền giao diện',
+                          style: TextStyle(fontWeight: FontWeight.w700)),
+                      subtitle: Text(store.wallpaperPath == null
+                          ? 'Dùng màu giao diện'
+                          : 'Đang dùng ảnh từ thư viện'),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => _editWallpaper(context))),
               const SizedBox(height: 10),
               SoftCard(
                   child: ListTile(
@@ -250,7 +280,7 @@ class ProfilePage extends StatelessWidget {
                           contentPadding: EdgeInsets.zero,
                           title: const Text('Tự kiểm tra cập nhật'),
                           subtitle: const Text(
-                              'Mỗi ngày một lần khi mở ứng dụng, không dùng dữ liệu di động nhiều'),
+                              'Kiểm tra khi mở app và sau mỗi 5 giờ khi đang sử dụng'),
                           value: store.autoUpdateCheck,
                           onChanged: (value) =>
                               store.saveAutoUpdateCheck(value)),
@@ -449,16 +479,87 @@ class ProfilePage extends StatelessWidget {
                 )));
   }
 
+  Future<void> _editWallpaper(BuildContext context) => showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (dialogContext) {
+          var busy = false;
+          String? error;
+          return StatefulBuilder(builder: (context, setDialog) {
+            Future<void> save({required bool remove}) async {
+              setDialog(() {
+                busy = true;
+                error = null;
+              });
+              try {
+                if (remove) {
+                  await store.saveWallpaper(null);
+                } else {
+                  final photo = await ImagePicker().pickImage(
+                      source: ImageSource.gallery,
+                      maxWidth: 1600,
+                      maxHeight: 1600,
+                      imageQuality: 80);
+                  if (!dialogContext.mounted) return;
+                  if (photo == null) {
+                    setDialog(() => busy = false);
+                    return;
+                  }
+                  await store.saveWallpaper(await photo.readAsBytes());
+                }
+                if (dialogContext.mounted) Navigator.pop(dialogContext);
+              } catch (_) {
+                if (dialogContext.mounted) {
+                  setDialog(() {
+                    busy = false;
+                    error = 'Không lưu được ảnh nền. Vui lòng thử lại.';
+                  });
+                }
+              }
+            }
+
+            return PopScope(
+              canPop: !busy,
+              child: AlertDialog(
+                title: const Text('Ảnh nền giao diện'),
+                content: busy
+                    ? const LinearProgressIndicator()
+                    : error == null
+                        ? null
+                        : Text(error!),
+                actions: [
+                  TextButton(
+                      onPressed:
+                          busy ? null : () => Navigator.pop(dialogContext),
+                      child: const Text('Đóng')),
+                  if (store.wallpaperPath != null)
+                    TextButton(
+                        onPressed: busy ? null : () => save(remove: true),
+                        child: const Text('Dùng màu nền')),
+                  FilledButton(
+                      onPressed: busy ? null : () => save(remove: false),
+                      child: const Text('Chọn ảnh')),
+                ],
+              ),
+            );
+          });
+        },
+      );
+
   Future<void> _editTextStyle(BuildContext context) async {
     final result = await showDialog<({int color, String font})>(
         context: context,
         builder: (dialogContext) {
           var color = store.textColorValue;
-          var font = store.fontFamily;
+          var font = _fonts.containsKey(store.fontFamily)
+              ? store.fontFamily
+              : 'Roboto';
           return StatefulBuilder(
               builder: (context, setDialog) => AlertDialog(
                     title: const Text('Màu chữ và phông chữ'),
-                    content: Column(mainAxisSize: MainAxisSize.min, children: [
+                    content: SingleChildScrollView(
+                        child:
+                            Column(mainAxisSize: MainAxisSize.min, children: [
                       if (Theme.of(context).brightness == Brightness.dark)
                         const ListTile(
                             contentPadding: EdgeInsets.zero,
@@ -484,22 +585,21 @@ class ProfilePage extends StatelessWidget {
                           initialValue: font,
                           decoration:
                               const InputDecoration(labelText: 'Phông chữ'),
-                          items: const [
-                            DropdownMenuItem(
-                                value: 'Roboto', child: Text('Roboto')),
-                            DropdownMenuItem(
-                                value: 'Noto Sans', child: Text('Noto Sans')),
-                            DropdownMenuItem(
-                                value: 'serif', child: Text('Serif')),
-                            DropdownMenuItem(
-                                value: 'sans-serif', child: Text('Sans serif')),
-                            DropdownMenuItem(
-                                value: 'monospace', child: Text('Monospace')),
+                          isExpanded: true,
+                          items: [
+                            for (final entry in _fonts.entries)
+                              DropdownMenuItem(
+                                  value: entry.key,
+                                  child: Text(entry.value,
+                                      style: TextStyle(fontFamily: entry.key))),
                           ],
                           onChanged: (value) {
                             if (value != null) setDialog(() => font = value);
-                          })
-                    ]),
+                          }),
+                      const SizedBox(height: 12),
+                      Text('Cẩm nang chăm vợ yêu',
+                          style: TextStyle(fontFamily: font)),
+                    ])),
                     actions: [
                       TextButton(
                           onPressed: () => Navigator.pop(dialogContext),
@@ -643,6 +743,17 @@ class ProfilePage extends StatelessWidget {
 
   static Future<void> checkForUpdate(BuildContext context,
       {required LocalStore store, bool automatic = false}) async {
+    if (_updateCheckInProgress) return;
+    _updateCheckInProgress = true;
+    try {
+      await _checkForUpdate(context, store: store, automatic: automatic);
+    } finally {
+      _updateCheckInProgress = false;
+    }
+  }
+
+  static Future<void> _checkForUpdate(BuildContext context,
+      {required LocalStore store, bool automatic = false}) async {
     void showMessage(String message) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context)
@@ -653,7 +764,7 @@ class ProfilePage extends StatelessWidget {
       if (!store.autoUpdateCheck) return;
       final lastCheck = store.lastUpdateCheck;
       if (lastCheck != null &&
-          DateTime.now().difference(lastCheck) < const Duration(hours: 24)) {
+          DateTime.now().difference(lastCheck) < updateCheckInterval) {
         return;
       }
     }

@@ -1,8 +1,12 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/foundation.dart';
 import 'package:local_auth/local_auth.dart';
+import 'core/app_update_service.dart';
 import 'core/local_store.dart';
 import 'core/security.dart';
+import 'core/stored_image.dart';
 import 'features/cycle/cycle_page.dart';
 import 'features/home/home_page.dart';
 import 'features/notebook/notebook_page.dart';
@@ -12,6 +16,10 @@ import 'features/reminders/reminders_page.dart';
 import 'features/reminders/season_tips_page.dart';
 
 const _rose = Color(0xFFB85F7D);
+const _darkBackground = Color(0xFF1B1418);
+
+Color _lightBackground(Color accent) =>
+    Color.alphaBlend(accent.withValues(alpha: .12), Colors.white);
 
 class LoveCareApp extends StatelessWidget {
   const LoveCareApp({super.key, required this.store});
@@ -22,6 +30,8 @@ class LoveCareApp extends StatelessWidget {
       builder: (context, _) {
         final accent = Color(store.themeColorValue);
         final textColor = Color(store.textColorValue);
+        final path = store.wallpaperPath;
+        final hasWallpaper = path != null && storedImageExists(path);
         final themeMode = switch (store.themeModeSetting) {
           'dark' => ThemeMode.dark,
           _ => ThemeMode.light,
@@ -29,26 +39,53 @@ class LoveCareApp extends StatelessWidget {
         return MaterialApp(
           title: 'Cẩm nang chăm vợ yêu',
           debugShowCheckedModeBanner: false,
-          theme: _theme(accent: accent, textColor: textColor, dark: false),
+          theme: _theme(
+              accent: accent,
+              textColor: textColor,
+              dark: false,
+              hasWallpaper: hasWallpaper),
           darkTheme: _theme(
-              accent: accent, textColor: const Color(0xFFF3E7EC), dark: true),
+              accent: accent,
+              textColor: const Color(0xFFF3E7EC),
+              dark: true,
+              hasWallpaper: hasWallpaper),
           themeMode: themeMode,
+          builder: (context, child) {
+            final dark = Theme.of(context).brightness == Brightness.dark;
+            final background =
+                dark ? _darkBackground : _lightBackground(accent);
+            return Stack(fit: StackFit.expand, children: [
+              ColoredBox(color: background),
+              if (hasWallpaper) ...[
+                ExcludeSemantics(
+                  child: storedImageWidget(path,
+                      errorBuilder: (context, error, stackTrace) =>
+                          const SizedBox.shrink()),
+                ),
+                ColoredBox(
+                    color: background.withValues(alpha: dark ? .78 : .74)),
+              ],
+              child!,
+            ]);
+          },
           home: LockGate(store: store),
         );
       });
 
   ThemeData _theme(
-      {required Color accent, required Color textColor, required bool dark}) {
-    final background = dark
-        ? const Color(0xFF1B1418)
-        : Color.alphaBlend(accent.withValues(alpha: .12), Colors.white);
+      {required Color accent,
+      required Color textColor,
+      required bool dark,
+      required bool hasWallpaper}) {
+    final background = dark ? _darkBackground : _lightBackground(accent);
     final surface = dark ? const Color(0xFF2A2126) : Colors.white;
     final border = dark ? const Color(0xFF3A2E34) : const Color(0xFFF2E8EC);
     final inputFill = dark ? const Color(0xFF33272D) : const Color(0xFFFFF8FA);
     return ThemeData(
       useMaterial3: true,
       brightness: dark ? Brightness.dark : Brightness.light,
-      scaffoldBackgroundColor: background,
+      scaffoldBackgroundColor: hasWallpaper ? Colors.transparent : background,
+      fontFamily: store.fontFamily,
       colorScheme: ColorScheme.fromSeed(
           seedColor: accent,
           brightness: dark ? Brightness.dark : Brightness.light,
@@ -92,13 +129,16 @@ class MainShell extends StatefulWidget {
   State<MainShell> createState() => _MainShellState();
 }
 
-class _MainShellState extends State<MainShell> {
+class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   int _index = 0;
   String _reminderKind = 'Kỷ niệm';
+  Timer? _updateTimer;
+  bool _checkingUpdates = false;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       if (widget.store.decodeFailures.isNotEmpty) {
@@ -106,8 +146,51 @@ class _MainShellState extends State<MainShell> {
             content: Text(
                 'Dữ liệu một phần không đọc được, đã giữ dữ liệu đang có.')));
       }
-      ProfilePage.checkForUpdate(context, store: widget.store, automatic: true);
+      unawaited(_checkForUpdates());
     });
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _updateTimer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(_checkForUpdates());
+    } else {
+      _updateTimer?.cancel();
+    }
+  }
+
+  Future<void> _checkForUpdates() async {
+    if (kIsWeb ||
+        defaultTargetPlatform != TargetPlatform.android ||
+        !AppUpdateService.isConfigured ||
+        _checkingUpdates) {
+      return;
+    }
+    _updateTimer?.cancel();
+    _checkingUpdates = true;
+    try {
+      await ProfilePage.checkForUpdate(context,
+          store: widget.store, automatic: true);
+    } finally {
+      _checkingUpdates = false;
+      if (mounted &&
+          WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
+        final lastCheck = widget.store.lastUpdateCheck;
+        const interval = ProfilePage.updateCheckInterval;
+        final remaining = lastCheck?.add(interval).difference(DateTime.now());
+        final delay = remaining != null && remaining > Duration.zero
+            ? remaining
+            : interval;
+        _updateTimer = Timer(delay, () => unawaited(_checkForUpdates()));
+      }
+    }
   }
 
   void _open(String destination) {
@@ -255,46 +338,48 @@ class _LockGateState extends State<LockGate> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     if (!_locked) return MainShell(store: widget.store);
     return Scaffold(
+        backgroundColor: Theme.of(context).appBarTheme.backgroundColor,
         body: SafeArea(
             child: Center(
                 child: ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 360),
-      child: Padding(
-          padding: const EdgeInsets.all(28),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            const CircleAvatar(
-                radius: 34,
-                backgroundColor: Color(0xFFF5DCE5),
-                child: Icon(Icons.lock_outline, size: 30, color: _rose)),
-            const SizedBox(height: 18),
-            const Text('Cẩm nang đang khóa',
-                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 22)),
-            const SizedBox(height: 8),
-            const Text('Nhập mã PIN để xem thông tin riêng tư.',
-                textAlign: TextAlign.center),
-            const SizedBox(height: 18),
-            TextField(
-                controller: _pin,
-                autofocus: true,
-                obscureText: true,
-                keyboardType: TextInputType.number,
-                maxLength: 8,
-                onSubmitted: (_) => _unlock(),
-                decoration: InputDecoration(
-                    labelText: 'Mã PIN',
-                    errorText: _failed ? 'Mã PIN chưa đúng' : null)),
-            const SizedBox(height: 8),
-            SizedBox(
-                width: double.infinity,
-                child: FilledButton(
-                    onPressed: _busy ? null : _unlock,
-                    child: const Text('Mở khóa'))),
-            if (!kIsWeb && widget.store.biometricEnabled)
-              TextButton.icon(
-                  onPressed: _busy ? null : _biometric,
-                  icon: const Icon(Icons.fingerprint),
-                  label: const Text('Mở bằng sinh trắc học')),
-          ])),
-    ))));
+          constraints: const BoxConstraints(maxWidth: 360),
+          child: Padding(
+              padding: const EdgeInsets.all(28),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                const CircleAvatar(
+                    radius: 34,
+                    backgroundColor: Color(0xFFF5DCE5),
+                    child: Icon(Icons.lock_outline, size: 30, color: _rose)),
+                const SizedBox(height: 18),
+                const Text('Cẩm nang đang khóa',
+                    style:
+                        TextStyle(fontWeight: FontWeight.w800, fontSize: 22)),
+                const SizedBox(height: 8),
+                const Text('Nhập mã PIN để xem thông tin riêng tư.',
+                    textAlign: TextAlign.center),
+                const SizedBox(height: 18),
+                TextField(
+                    controller: _pin,
+                    autofocus: true,
+                    obscureText: true,
+                    keyboardType: TextInputType.number,
+                    maxLength: 8,
+                    onSubmitted: (_) => _unlock(),
+                    decoration: InputDecoration(
+                        labelText: 'Mã PIN',
+                        errorText: _failed ? 'Mã PIN chưa đúng' : null)),
+                const SizedBox(height: 8),
+                SizedBox(
+                    width: double.infinity,
+                    child: FilledButton(
+                        onPressed: _busy ? null : _unlock,
+                        child: const Text('Mở khóa'))),
+                if (!kIsWeb && widget.store.biometricEnabled)
+                  TextButton.icon(
+                      onPressed: _busy ? null : _biometric,
+                      icon: const Icon(Icons.fingerprint),
+                      label: const Text('Mở bằng sinh trắc học')),
+              ])),
+        ))));
   }
 }

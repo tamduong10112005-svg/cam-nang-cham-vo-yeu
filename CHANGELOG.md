@@ -4,6 +4,11 @@
 
 ## [Unreleased]
 
+## [1.0.14] — 2026-12-10
+- Thêm tám phông chữ tiếng Việt và xem trước trong Hồ sơ.
+- Chọn ảnh nền từ thư viện hoặc quay lại dùng màu giao diện.
+- Android tự kiểm tra bản cập nhật theo chu kỳ 5 giờ khi mở hoặc đang dùng app.
+
 ## [1.0.13] — 2026-12-10
 - Chọn giao diện sáng hoặc tối ngay trong Hồ sơ; mặc định dùng giao diện sáng, không phụ thuộc chế độ điện thoại.
 - Nội dung chia sẻ lịch trình giữ đúng thứ tự khung giờ đang hiển thị trong app.
@@ -42,7 +47,8 @@
 ## [1.0.8] trở về trước
 - Các bản xây dựng nền tảng: mã hóa AES-GCM danh sách dữ liệu, PIN PBKDF2 và khóa sinh trắc học, sao lưu/khôi phục, lịch chu kỳ tham khảo, danh sách điểm hẹn và sổ tay yêu thích, bản PWA cho iPhone.
 
-[Unreleased]: https://github.com/tamduong10112005-svg/cam-nang-cham-vo-yeu/compare/v1.0.13...HEAD
+[Unreleased]: https://github.com/tamduong10112005-svg/cam-nang-cham-vo-yeu/compare/v1.0.14...HEAD
+[1.0.14]: https://github.com/tamduong10112005-svg/cam-nang-cham-vo-yeu/releases/tag/v1.0.14
 [1.0.13]: https://github.com/tamduong10112005-svg/cam-nang-cham-vo-yeu/releases/tag/v1.0.13
 [1.0.12]: https://github.com/tamduong10112005-svg/cam-nang-cham-vo-yeu/releases/tag/v1.0.12
 [1.0.11]: https://github.com/tamduong10112005-svg/cam-nang-cham-vo-yeu/releases/tag/v1.0.11

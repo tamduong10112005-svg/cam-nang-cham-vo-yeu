@@ -553,6 +553,7 @@ class LocalStore extends ChangeNotifier {
   int get textColorValue =>
       (_private['textColor'] as num?)?.toInt() ?? 0xFF342630;
   String get fontFamily => _private['fontFamily'] as String? ?? 'Roboto';
+  String? get wallpaperPath => _private['wallpaperPath'] as String?;
   String get themeModeSetting {
     final value = _private['themeMode'] as String?;
     return const {'light', 'dark'}.contains(value) ? value! : 'light';
@@ -964,6 +965,26 @@ class LocalStore extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> saveWallpaper(List<int>? bytes) async {
+    final previous = wallpaperPath;
+    final next = bytes == null ? null : await saveImageBytes(bytes);
+    if (next == null) {
+      _private.remove('wallpaperPath');
+    } else {
+      _private['wallpaperPath'] = next;
+    }
+    try {
+      await _savePrivate();
+    } catch (_) {
+      if (previous != null) _private['wallpaperPath'] = previous;
+      if (previous == null) _private.remove('wallpaperPath');
+      if (next != null) await deleteImage(next);
+      rethrow;
+    }
+    notifyListeners();
+    if (previous != null && previous != next) await deleteImage(previous);
+  }
+
   Future<void> saveThemeMode(String value) async {
     _private['themeMode'] =
         const {'light', 'dark'}.contains(value) ? value : 'light';
@@ -1178,6 +1199,7 @@ class LocalStore extends ChangeNotifier {
         ? Map<String, dynamic>.from(data['settings'] as Map)
         : <String, dynamic>{};
     final privateSettings = <String, dynamic>{
+      if (wallpaperPath != null) 'wallpaperPath': wallpaperPath,
       'cycleStart': settings['cycleStart'] is String
           ? settings['cycleStart'] as String
           : null,
@@ -1352,6 +1374,8 @@ class LocalStore extends ChangeNotifier {
   }
 
   Future<void> clearAll() async {
+    final wallpaper = wallpaperPath;
+    if (wallpaper != null) await deleteImage(wallpaper);
     for (final note in _notes) {
       if (note.imagePath != null) await deleteImage(note.imagePath!);
     }
