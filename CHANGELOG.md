@@ -4,6 +4,9 @@
 
 ## [Unreleased]
 
+## [1.0.15] — 2026-12-10
+- Sửa luồng báo thức Android có thể mở màn hình đen và làm chuông ngừng sớm. Thông báo báo thức có nút Tắt và Ngủ thêm 10 phút.
+
 ## [1.0.14] — 2026-12-10
 - Thêm tám phông chữ tiếng Việt và xem trước trong Hồ sơ.
 - Chọn ảnh nền từ thư viện hoặc quay lại dùng màu giao diện.
@@ -47,7 +50,8 @@
 ## [1.0.8] trở về trước
 - Các bản xây dựng nền tảng: mã hóa AES-GCM danh sách dữ liệu, PIN PBKDF2 và khóa sinh trắc học, sao lưu/khôi phục, lịch chu kỳ tham khảo, danh sách điểm hẹn và sổ tay yêu thích, bản PWA cho iPhone.
 
-[Unreleased]: https://github.com/tamduong10112005-svg/cam-nang-cham-vo-yeu/compare/v1.0.14...HEAD
+[Unreleased]: https://github.com/tamduong10112005-svg/cam-nang-cham-vo-yeu/compare/v1.0.15...HEAD
+[1.0.15]: https://github.com/tamduong10112005-svg/cam-nang-cham-vo-yeu/releases/tag/v1.0.15
 [1.0.14]: https://github.com/tamduong10112005-svg/cam-nang-cham-vo-yeu/releases/tag/v1.0.14
 [1.0.13]: https://github.com/tamduong10112005-svg/cam-nang-cham-vo-yeu/releases/tag/v1.0.13
 [1.0.12]: https://github.com/tamduong10112005-svg/cam-nang-cham-vo-yeu/releases/tag/v1.0.12

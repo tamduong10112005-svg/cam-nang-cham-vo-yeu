@@ -11,13 +11,12 @@ class NotificationService {
   NotificationService._();
   static final instance = NotificationService._();
 
-  /// Dải ID bắt đầu dành cho báo thức (Phase 2). `cancelAll()` hủy mọi ID đã
-  /// lên lịch nên `reschedule` cũng dọn sạch dải này khi xóa dữ liệu.
+  /// Dải ID dành riêng cho báo thức và lịch ngủ thêm.
   static const int alarmIdBase = 2000000000;
   final FlutterLocalNotificationsPlugin _plugin =
       FlutterLocalNotificationsPlugin();
   final List<Timer> _webTimers = [];
-  bool _ready = false;
+  Future<void>? _initialization;
 
   /// Plugin dùng chung cho nhắc nhở và báo thức.
   FlutterLocalNotificationsPlugin get plugin => _plugin;
@@ -25,7 +24,17 @@ class NotificationService {
   Future<void> initialize({
     void Function(NotificationResponse response)? onBackgroundResponse,
   }) async {
-    if (_ready) return;
+    try {
+      await (_initialization ??= _initialize(onBackgroundResponse));
+    } catch (_) {
+      _initialization = null;
+      rethrow;
+    }
+  }
+
+  Future<void> _initialize(
+    void Function(NotificationResponse response)? onBackgroundResponse,
+  ) async {
     tzdata.initializeTimeZones();
     try {
       final zone = await FlutterTimezone.getLocalTimezone();
@@ -35,15 +44,14 @@ class NotificationService {
     }
     await _plugin.initialize(
         settings: const InitializationSettings(
-      web: WebInitializationSettings(),
-      android: AndroidInitializationSettings('@mipmap/ic_launcher'),
-      iOS: DarwinInitializationSettings(
-          requestAlertPermission: false,
-          requestBadgePermission: false,
-          requestSoundPermission: false),
-    ),
+          web: WebInitializationSettings(),
+          android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+          iOS: DarwinInitializationSettings(
+              requestAlertPermission: false,
+              requestBadgePermission: false,
+              requestSoundPermission: false),
+        ),
         onDidReceiveBackgroundNotificationResponse: onBackgroundResponse);
-    _ready = true;
   }
 
   Future<bool> requestPermission() async {
@@ -74,10 +82,13 @@ class NotificationService {
 
   Future<void> reschedule(LocalStore store) async {
     await initialize();
-    await _plugin.cancelAll();
     if (kIsWeb) {
       _rescheduleWeb(store);
       return;
+    }
+    final pending = await _plugin.pendingNotificationRequests();
+    for (final request in pending.where((item) => item.id < alarmIdBase)) {
+      await _plugin.cancel(id: request.id);
     }
     if (store.notificationEnabled('season')) {
       final now = tz.TZDateTime.now(tz.local);
@@ -312,8 +323,12 @@ class NotificationService {
                 if (entry.details.trim().isNotEmpty) entry.details.trim(),
               ].join(' ')
             : 'Có lịch nhắc riêng tư';
-        _scheduleWeb(id, entry.showContent ? entry.title : 'Cẩm nang chăm vợ yêu',
-            body, target, () => _rescheduleWeb(store));
+        _scheduleWeb(
+            id,
+            entry.showContent ? entry.title : 'Cẩm nang chăm vợ yêu',
+            body,
+            target,
+            () => _rescheduleWeb(store));
       }
     }
   }

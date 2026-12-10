@@ -4,67 +4,42 @@ import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
-import 'package:flutter_timezone/flutter_timezone.dart';
-import 'package:timezone/data/latest_all.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
 import 'local_store.dart';
 import 'notification_service.dart';
 
-/// Xử lý hành động báo thức chạy trong isolate nền (khi app đã đóng).
-/// Hiện hỗ trợ nút "Ngủ thêm 10 phút": hủy lịch hiện tại và dặn lại sau 10 phút.
+const _alarmIdRange = 10000000;
+const _snoozeIdBase = NotificationService.alarmIdBase + _alarmIdRange;
+const _snoozeAction = 'alarm_snooze_10';
+
+/// Nút tắt dùng ActionBroadcastReceiver để hủy thông báo ngay trên Android.
 @pragma('vm:entry-point')
 Future<void> alarmActionBackground(NotificationResponse response) async {
-  if (response.actionId != 'alarm_snooze_10') return;
+  if (response.actionId != _snoozeAction || response.id == null) return;
   final plugin = FlutterLocalNotificationsPlugin();
-  tzdata.initializeTimeZones();
-  try {
-    final zone = await FlutterTimezone.getLocalTimezone();
-    tz.setLocalLocation(tz.getLocation(zone.identifier));
-  } catch (_) {
-    tz.setLocalLocation(tz.getLocation('UTC'));
-  }
 
-  const channelId = 'alarm_clock_alarm_gentle';
-  final android = plugin
-      .resolvePlatformSpecificImplementation<
-          AndroidFlutterLocalNotificationsPlugin>();
-  await android?.createNotificationChannel(const AndroidNotificationChannel(
-    channelId,
-    'Báo thức · Chuông nhẹ',
-    description: 'Âm thanh báo thức trong ứng dụng',
-    importance: Importance.max,
-    playSound: true,
-    sound: RawResourceAndroidNotificationSound('alarm_gentle'),
-    enableVibration: true,
-    audioAttributesUsage: AudioAttributesUsage.alarm,
-  ));
-
-  final baseId = response.id ?? NotificationService.alarmIdBase;
-  await plugin.cancel(id: baseId);
+  final android = plugin.resolvePlatformSpecificImplementation<
+      AndroidFlutterLocalNotificationsPlugin>();
+  final values = response.payload?.split(':') ?? [];
+  final soundKey =
+      values.length >= 3 ? _validSoundKey(values[1]) : alarmSounds.first.key;
+  final vibrate = values.length < 3 || values[2] == '1';
+  final exact = await android?.canScheduleExactNotifications() ?? false;
+  final offset =
+      (response.id! - NotificationService.alarmIdBase) % _alarmIdRange;
   await plugin.zonedSchedule(
-    id: baseId + 700000,
+    id: _snoozeIdBase + offset,
     title: 'Báo thức',
     body: 'Ngủ thêm 10 phút — đã đến giờ dậy lại.',
-    scheduledDate: tz.TZDateTime.now(tz.local).add(const Duration(minutes: 10)),
-    notificationDetails: const NotificationDetails(
-      android: AndroidNotificationDetails(
-        channelId,
-        'Báo thức · Chuông nhẹ',
-        importance: Importance.max,
-        priority: Priority.max,
-        category: AndroidNotificationCategory.alarm,
-        audioAttributesUsage: AudioAttributesUsage.alarm,
-        fullScreenIntent: true,
-        playSound: true,
-        enableVibration: true,
-        sound: RawResourceAndroidNotificationSound('alarm_gentle'),
-        visibility: NotificationVisibility.public,
-        autoCancel: true,
-      ),
+    scheduledDate: tz.TZDateTime.now(tz.UTC).add(const Duration(minutes: 10)),
+    notificationDetails: NotificationDetails(
+      android: _alarmAndroidDetails(soundKey, vibrate),
     ),
-    androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
-    payload: 'alarm_snooze',
+    androidScheduleMode: exact
+        ? AndroidScheduleMode.exactAllowWhileIdle
+        : AndroidScheduleMode.inexactAllowWhileIdle,
+    payload: 'alarm_snooze:$soundKey:${vibrate ? 1 : 0}',
   );
 }
 
@@ -89,10 +64,37 @@ String alarmSoundLabel(String key) {
   return alarmSounds.first.label;
 }
 
+String _validSoundKey(String key) =>
+    alarmSounds.any((sound) => sound.key == key) ? key : alarmSounds.first.key;
+
+AndroidNotificationDetails _alarmAndroidDetails(
+        String soundKey, bool vibrate) =>
+    AndroidNotificationDetails(
+      'alarm_alert_v2_${soundKey}_${vibrate ? 'vibrate' : 'sound'}',
+      'Báo thức · ${alarmSoundLabel(soundKey)}${vibrate ? ' · Có rung' : ''}',
+      channelDescription: 'Âm thanh báo thức trong ứng dụng',
+      importance: Importance.max,
+      priority: Priority.max,
+      category: AndroidNotificationCategory.alarm,
+      audioAttributesUsage: AudioAttributesUsage.alarm,
+      playSound: true,
+      enableVibration: vibrate,
+      sound: RawResourceAndroidNotificationSound(soundKey),
+      visibility: NotificationVisibility.public,
+      autoCancel: false,
+      timeoutAfter: const Duration(minutes: 5).inMilliseconds,
+      // Android Notification.FLAG_INSISTENT: lặp chuông tới khi được tắt.
+      additionalFlags: Int32List.fromList([4]),
+      actions: const [
+        AndroidNotificationAction(_snoozeAction, 'Ngủ thêm 10 phút'),
+        AndroidNotificationAction('alarm_dismiss', 'Tắt báo thức'),
+      ],
+    );
+
 /// ID thông báo cho một báo thức; dải báo thức bắt đầu từ 2.000.000.000.
 int alarmNotificationId(AlarmEntry alarm, int slot) =>
     NotificationService.alarmIdBase +
-    ((alarm.id.hashCode & 0x7fffffff) % 1000000) * 10 +
+    ((alarm.id.hashCode & 0x7fffffff) % (_alarmIdRange ~/ 10)) * 10 +
     slot;
 
 /// Lên lịch báo thức, nghe thử âm thanh và chỉnh âm lượng loa báo thức.
@@ -105,14 +107,13 @@ class AlarmService {
   AudioPlayer? _player;
   String? _previewKey;
   final List<Timer> _webTimers = [];
-  final Set<int> _scheduledIds = {};
 
   /// Gọi khi trạng thái nghe thử đổi (bắt đầu hoặc kết thúc).
   VoidCallback? onPreviewChanged;
 
   String? get previewKey => _previewKey;
 
-  /// Hủy các lịch cũ rồi lên lịch lại toàn bộ báo thức đang bật.
+  /// Làm mới lịch đang bật và bỏ lịch đã tắt hoặc đã xóa.
   ///
   /// Trả về `true` nếu đồng hồ hệ thống cho phép báo thức chính xác
   /// (`exactAllowWhileIdle`), `false` khi phải dùng chế độ gần đúng.
@@ -126,7 +127,6 @@ class AlarmService {
         await store.setAlarmEnabled(alarm.id, false);
       }
     }
-    await applySystemVolume(store.alarmVolume);
     if (kIsWeb) {
       _rescheduleWeb(store);
       return true;
@@ -152,17 +152,21 @@ class AlarmService {
             repeat: occurrence.repeat,
           )
     ];
-    final ids = <int>{
-      ..._scheduledIds,
+    final desiredIds = <int>{
       for (final item in schedules) alarmNotificationId(item.alarm, item.slot)
     };
-    for (final id in ids) {
-      await plugin.cancel(id: id);
+    final pending = await plugin.pendingNotificationRequests();
+    for (final request in pending) {
+      if (request.id >= NotificationService.alarmIdBase &&
+          request.id < _snoozeIdBase &&
+          !(request.payload?.startsWith('alarm_snooze') ?? false) &&
+          !desiredIds.contains(request.id)) {
+        await plugin.cancel(id: request.id);
+      }
     }
-    _scheduledIds.clear();
-    await _ensureChannels(plugin);
     for (final item in schedules) {
       final id = alarmNotificationId(item.alarm, item.slot);
+      final soundKey = _validSoundKey(item.alarm.soundKey);
       await plugin.zonedSchedule(
         id: id,
         title: 'Báo thức',
@@ -174,9 +178,9 @@ class AlarmService {
         notificationDetails: _details(item.alarm),
         androidScheduleMode: mode,
         matchDateTimeComponents: item.repeat,
-        payload: 'alarm:${item.alarm.id}',
+        payload:
+            'alarm:$soundKey:${item.alarm.vibrate ? 1 : 0}:${item.alarm.id}',
       );
-      _scheduledIds.add(id);
     }
     return canExact;
   }
@@ -255,50 +259,9 @@ class AlarmService {
     }
   }
 
-  Future<void> _ensureChannels(FlutterLocalNotificationsPlugin plugin) async {
-    final android = plugin.resolvePlatformSpecificImplementation<
-        AndroidFlutterLocalNotificationsPlugin>();
-    if (android == null) return;
-    for (final sound in alarmSounds) {
-      try {
-        await android.createNotificationChannel(AndroidNotificationChannel(
-          'alarm_clock_${sound.key}',
-          'Báo thức · ${sound.label}',
-          description: 'Âm thanh báo thức trong ứng dụng',
-          importance: Importance.max,
-          playSound: true,
-          sound: RawResourceAndroidNotificationSound(sound.key),
-          enableVibration: true,
-          audioAttributesUsage: AudioAttributesUsage.alarm,
-        ));
-      } catch (_) {
-        // Android cũ hơn 8.0 không có kênh thông báo.
-      }
-    }
-  }
-
   NotificationDetails _details(AlarmEntry alarm) => NotificationDetails(
-        android: AndroidNotificationDetails(
-          'alarm_clock_${alarm.soundKey}',
-          'Báo thức · ${alarmSoundLabel(alarm.soundKey)}',
-          channelDescription: 'Âm thanh báo thức trong ứng dụng',
-          importance: Importance.max,
-          priority: Priority.max,
-          category: AndroidNotificationCategory.alarm,
-          audioAttributesUsage: AudioAttributesUsage.alarm,
-          fullScreenIntent: true,
-          playSound: true,
-          enableVibration: alarm.vibrate,
-          sound: RawResourceAndroidNotificationSound(alarm.soundKey),
-          visibility: NotificationVisibility.public,
-          autoCancel: alarm.mode == 'once',
-          actions: const [
-            AndroidNotificationAction('alarm_snooze_10', 'Ngủ thêm 10 phút',
-                showsUserInterface: false),
-            AndroidNotificationAction('alarm_dismiss', 'Tắt báo thức',
-                showsUserInterface: true)
-          ],
-        ),
+        android:
+            _alarmAndroidDetails(_validSoundKey(alarm.soundKey), alarm.vibrate),
         iOS: const DarwinNotificationDetails(
             presentAlert: true,
             presentSound: true,

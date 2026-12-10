@@ -1164,7 +1164,8 @@ Bạn có thể xóa dữ liệu trong ứng dụng hoặc gỡ ứng dụng. T�
             ));
     if (clear != true) return;
     await store.clearAll();
-    // Xóa dữ liệu xong phải hủy toàn bộ lịch đã lên (gồm dải báo thức Phase 2).
+    await NotificationService.instance.initialize();
+    await NotificationService.instance.plugin.cancelAll();
     await NotificationService.instance.reschedule(store);
     await AlarmService.instance.rescheduleAlarms(store);
     if (context.mounted) {

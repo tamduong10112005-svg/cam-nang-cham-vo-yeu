@@ -1,11 +1,49 @@
+import 'package:flutter/services.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:cam_nang_cham_vo_yeu/core/alarm_service.dart';
 import 'package:cam_nang_cham_vo_yeu/core/local_store.dart';
+import 'package:cam_nang_cham_vo_yeu/core/notification_service.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('snoozing keeps the recurring alarm and schedules a separate alert',
+      () async {
+    AndroidFlutterLocalNotificationsPlugin.registerWith();
+    const channel = MethodChannel('dexterous.com/flutter/local_notifications');
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    final calls = <MethodCall>[];
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      calls.add(call);
+      if (call.method == 'canScheduleExactNotifications') return false;
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+    await alarmActionBackground(const NotificationResponse(
+      notificationResponseType:
+          NotificationResponseType.selectedNotificationAction,
+      id: NotificationService.alarmIdBase + 51,
+      actionId: 'alarm_snooze_10',
+      payload: 'alarm:alarm_bell:0:test',
+    ));
+
+    expect(calls.map((call) => call.method),
+        ['canScheduleExactNotifications', 'zonedSchedule']);
+    final scheduled = calls.last;
+    expect(
+        scheduled.arguments['id'], NotificationService.alarmIdBase + 10000051);
+    expect(scheduled.arguments['payload'], 'alarm_snooze:alarm_bell:0');
+    final details = scheduled.arguments['platformSpecifics'] as Map;
+    expect(details['fullScreenIntent'], isFalse);
+    expect(details['playSound'], isTrue);
+    expect(details['enableVibration'], isFalse);
+  });
 
   group('AlarmEntry', () {
     test('serializes every repeat mode field', () {

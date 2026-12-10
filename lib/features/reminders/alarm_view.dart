@@ -85,6 +85,13 @@ Future<bool?> openAlarmEditor(BuildContext context, LocalStore store,
   return exact;
 }
 
+void _showAlarmPermissionHint(BuildContext context) {
+  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+    content:
+        Text('Hãy cho phép thông báo trong cài đặt Android để báo thức reo.'),
+  ));
+}
+
 class AlarmListSection extends StatelessWidget {
   const AlarmListSection({super.key, required this.store});
   final LocalStore store;
@@ -144,12 +151,16 @@ class AlarmCard extends StatelessWidget {
 
   Future<void> _toggle(BuildContext context, bool enabled) async {
     await store.setAlarmEnabled(alarm.id, enabled);
+    var notificationsAllowed = true;
     if (enabled) {
-      await NotificationService.instance.requestPermission();
+      notificationsAllowed =
+          await NotificationService.instance.requestPermission();
       await AlarmService.instance.ensureExactPermission();
     }
     final exact = await AlarmService.instance.rescheduleAlarms(store);
-    if (enabled && !exact && context.mounted) {
+    if (!notificationsAllowed && context.mounted) {
+      _showAlarmPermissionHint(context);
+    } else if (enabled && !exact && context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
           content: Text(
               'Android chưa cho phép báo thức chính xác. Báo thức có thể reo trễ vài phút.')));
@@ -363,12 +374,18 @@ class _AlarmEditorSheetState extends State<AlarmEditorSheet> {
     );
     await widget.store.saveAlarm(alarm);
     await widget.store.saveAlarmDefaults(soundKey: _soundKey, volume: _volume);
+    var notificationsAllowed = true;
     if (alarm.enabled) {
-      await NotificationService.instance.requestPermission();
+      await AlarmService.instance.applySystemVolume(alarm.volume);
+      notificationsAllowed =
+          await NotificationService.instance.requestPermission();
       await AlarmService.instance.ensureExactPermission();
     }
     final exact = await AlarmService.instance.rescheduleAlarms(widget.store);
-    if (mounted) Navigator.pop(context, exact);
+    if (mounted) {
+      if (!notificationsAllowed) _showAlarmPermissionHint(context);
+      Navigator.pop(context, exact);
+    }
   }
 
   @override
