@@ -4,6 +4,11 @@
 
 ## [Unreleased]
 
+## [1.0.20]
+- Hiển thị tiến độ tải APK theo phần trăm và dung lượng, cho hủy hoặc thử lại. Kiểm tra cập nhật mỗi lần mở hoặc quay lại app nếu đã bật tự kiểm tra.
+- Chuông và rung tự dừng sau một phút trên Android 8 trở lên. Nghe thử phát một lần. Thanh âm lượng dùng âm lượng báo thức của máy và có thể chọn tệp âm thanh cá nhân.
+- Tách ghi chú triệu chứng và cách chăm sóc cá nhân khỏi cẩm nang kỳ kinh phổ biến.
+
 ## [1.0.19]
 - Rút thanh điều hướng còn Trang chủ, Lịch, Sổ tay và Hồ sơ. Tab Lịch mở lịch tháng và chứa màn quản lý Báo thức, Đi chơi, Chu kỳ và Nhắc nhở.
 - Nhắc nhở có bộ lọc kỷ niệm, việc cần làm, sức khỏe và lịch hẹn.
@@ -63,7 +68,8 @@
 ## [1.0.8] trở về trước
 - Các bản xây dựng nền tảng: mã hóa AES-GCM danh sách dữ liệu, PIN PBKDF2 và khóa sinh trắc học, sao lưu/khôi phục, lịch chu kỳ tham khảo, danh sách điểm hẹn và sổ tay yêu thích, bản PWA cho iPhone.
 
-[Unreleased]: https://github.com/tamduong10112005-svg/cam-nang-cham-vo-yeu/compare/v1.0.19...HEAD
+[Unreleased]: https://github.com/tamduong10112005-svg/cam-nang-cham-vo-yeu/compare/v1.0.20...HEAD
+[1.0.20]: https://github.com/tamduong10112005-svg/cam-nang-cham-vo-yeu/releases/tag/v1.0.20
 [1.0.19]: https://github.com/tamduong10112005-svg/cam-nang-cham-vo-yeu/releases/tag/v1.0.19
 [1.0.18]: https://github.com/tamduong10112005-svg/cam-nang-cham-vo-yeu/releases/tag/v1.0.18
 [1.0.17]: https://github.com/tamduong10112005-svg/cam-nang-cham-vo-yeu/releases/tag/v1.0.17

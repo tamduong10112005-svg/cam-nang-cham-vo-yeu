@@ -1,6 +1,8 @@
 import 'dart:async';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/alarm_service.dart';
@@ -237,7 +239,10 @@ class AlarmCard extends StatelessWidget {
             Icon(Icons.volume_up_outlined,
                 size: 16, color: Colors.brown.shade400),
             const SizedBox(width: 4),
-            Text('${alarm.volume}%',
+            Text(
+                AlarmService.usesAndroidAlarmVolume
+                    ? 'Âm lượng máy'
+                    : '${alarm.volume}%',
                 style: TextStyle(fontSize: 12, color: Colors.brown.shade400)),
             if (alarm.vibrate) ...[
               const SizedBox(width: 12),
@@ -269,7 +274,8 @@ class AlarmEditorSheet extends StatefulWidget {
   State<AlarmEditorSheet> createState() => _AlarmEditorSheetState();
 }
 
-class _AlarmEditorSheetState extends State<AlarmEditorSheet> {
+class _AlarmEditorSheetState extends State<AlarmEditorSheet>
+    with WidgetsBindingObserver {
   late final TextEditingController _label;
   late TimeOfDay _time;
   late String _mode;
@@ -284,6 +290,12 @@ class _AlarmEditorSheetState extends State<AlarmEditorSheet> {
   String? _error;
   bool _saving = false;
   bool _testing = false;
+  bool _importing = false;
+  bool _changingVolume = false;
+  bool _readingVolume = false;
+  bool _foreground = true;
+  Timer? _volumeRefresh;
+  List<AlarmSound> _customSounds = [];
   String? _playingKey;
 
   @override
@@ -308,16 +320,119 @@ class _AlarmEditorSheetState extends State<AlarmEditorSheet> {
     _soundKey = alarm?.soundKey ?? widget.store.alarmSound;
     _volume = alarm?.volume ?? widget.store.alarmVolume;
     AlarmService.instance.onPreviewChanged = _handlePreviewChanged;
+    if (AlarmService.usesAndroidAlarmVolume) {
+      WidgetsBinding.instance.addObserver(this);
+      unawaited(AlarmService.instance.useAlarmVolumeButtons(true));
+      unawaited(_refreshVolume());
+      unawaited(_initializeCustomSounds());
+      _volumeRefresh = Timer.periodic(const Duration(milliseconds: 600),
+          (_) => unawaited(_refreshVolume()));
+    }
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _volumeRefresh?.cancel();
+    unawaited(AlarmService.instance.useAlarmVolumeButtons(false));
     _label.dispose();
     if (AlarmService.instance.onPreviewChanged == _handlePreviewChanged) {
       AlarmService.instance.onPreviewChanged = null;
     }
     unawaited(AlarmService.instance.stopPreview());
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _foreground = state == AppLifecycleState.resumed;
+    if (_foreground) unawaited(_refreshVolume());
+  }
+
+  Future<void> _refreshVolume() async {
+    if (!_foreground || _changingVolume || _readingVolume) return;
+    _readingVolume = true;
+    try {
+      final volume = await AlarmService.instance.readSystemVolume();
+      if (mounted && !_changingVolume && volume != null && volume != _volume) {
+        setState(() => _volume = volume);
+      }
+    } finally {
+      _readingVolume = false;
+    }
+  }
+
+  Future<void> _setVolume(double value) async {
+    try {
+      final actual =
+          await AlarmService.instance.applySystemVolume(value.round());
+      if (mounted && actual != null) setState(() => _volume = actual);
+    } finally {
+      _changingVolume = false;
+    }
+  }
+
+  Future<void> _loadCustomSounds({String? selected}) async {
+    final sounds = await AlarmService.instance.customSounds();
+    if (!mounted) return;
+    setState(() {
+      _customSounds = sounds;
+      if (selected != null) _soundKey = selected;
+      if (![...alarmSounds, ...sounds].any((item) => item.key == _soundKey)) {
+        _soundKey = alarmSounds.first.key;
+      }
+    });
+  }
+
+  Future<void> _initializeCustomSounds() async {
+    try {
+      await _loadCustomSounds();
+    } on MissingPluginException {
+      // Kênh Android chưa sẵn sàng.
+    } catch (_) {
+      if (mounted) {
+        setState(() => _error = 'Chưa đọc được danh sách chuông cá nhân.');
+      }
+    }
+  }
+
+  Future<void> _pickSoundFile() async {
+    setState(() {
+      _importing = true;
+      _error = null;
+    });
+    try {
+      await AlarmService.instance.stopPreview();
+      final picked = await FilePicker.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: const [
+          'mp3',
+          'm4a',
+          'aac',
+          'wav',
+          'ogg',
+          'opus',
+          'flac',
+          'amr',
+          '3gp',
+          'webm'
+        ],
+      );
+      if (!mounted || picked.isEmpty) return;
+      final file = picked.single;
+      final path = file.path;
+      if (path == null) throw const FormatException('Không đọc được tệp.');
+      final key = await AlarmService.instance.importSound(path, file.name);
+      if (key == null) throw const FormatException('Không đọc được tệp.');
+      await _loadCustomSounds(selected: key);
+    } catch (_) {
+      if (mounted) {
+        setState(() => _error =
+            'Không thêm được chuông. Chọn tệp nhạc hoặc ghi âm hợp lệ, tối đa 20 MB.');
+      }
+    } finally {
+      if (mounted) setState(() => _importing = false);
+    }
   }
 
   void _handlePreviewChanged() {
@@ -425,7 +540,6 @@ class _AlarmEditorSheetState extends State<AlarmEditorSheet> {
           }
           return;
         }
-        await AlarmService.instance.applySystemVolume(alarm.volume);
       }
       await widget.store.saveAlarm(alarm);
       await widget.store
@@ -586,6 +700,8 @@ class _AlarmEditorSheetState extends State<AlarmEditorSheet> {
                 SwitchListTile(
                     contentPadding: EdgeInsets.zero,
                     title: const Text('Rung khi reo'),
+                    subtitle: const Text(
+                        'Chuông và rung tự dừng sau 1 phút trên Android 8 trở lên'),
                     value: _vibrate,
                     onChanged: (value) => setState(() => _vibrate = value)),
                 const SizedBox(height: 4),
@@ -603,7 +719,15 @@ class _AlarmEditorSheetState extends State<AlarmEditorSheet> {
                           AlarmService.instance.openAndroidNotificationSettings,
                       icon: const Icon(Icons.settings_outlined),
                       label: const Text('Cài đặt thông báo Android')),
-                for (final sound in alarmSounds)
+                if (AlarmService.usesAndroidAlarmVolume)
+                  TextButton.icon(
+                    onPressed: _importing || _saving ? null : _pickSoundFile,
+                    icon: const Icon(Icons.audio_file_outlined),
+                    label: Text(_importing
+                        ? 'Đang thêm tệp…'
+                        : 'Thêm nhạc / tệp ghi âm'),
+                  ),
+                for (final sound in [...alarmSounds, ..._customSounds])
                   ListTile(
                     contentPadding: EdgeInsets.zero,
                     dense: true,
@@ -626,6 +750,8 @@ class _AlarmEditorSheetState extends State<AlarmEditorSheet> {
                       unawaited(_togglePreview(sound.key));
                     },
                   ),
+                if (AlarmService.usesAndroidAlarmVolume)
+                  const Text('Âm lượng báo thức của điện thoại'),
                 Row(children: [
                   const Icon(Icons.volume_down),
                   Expanded(
@@ -635,10 +761,10 @@ class _AlarmEditorSheetState extends State<AlarmEditorSheet> {
                           max: 100,
                           divisions: 20,
                           label: '$_volume%',
+                          onChangeStart: (_) => _changingVolume = true,
                           onChanged: (value) =>
                               setState(() => _volume = value.round()),
-                          onChangeEnd: (value) => AlarmService.instance
-                              .applySystemVolume(value.round()))),
+                          onChangeEnd: _setVolume)),
                   Text('$_volume%', style: const TextStyle(fontSize: 12)),
                   IconButton(
                       tooltip: 'Nghe thử ở mức này',
@@ -663,7 +789,7 @@ class _AlarmEditorSheetState extends State<AlarmEditorSheet> {
                   const SizedBox(width: 10),
                   Expanded(
                       child: FilledButton(
-                          onPressed: _saving ? null : _save,
+                          onPressed: _saving || _importing ? null : _save,
                           child: const Text('Lưu'))),
                 ]),
               ]),

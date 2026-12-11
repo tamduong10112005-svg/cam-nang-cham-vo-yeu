@@ -15,6 +15,7 @@ import java.io.File
 class MainActivity : FlutterActivity() {
     private val updateChannel = "vn.camnangchamvoyeu/app_update"
     private val volumeChannel = "vn.camnangchamvoyeu/alarm_volume"
+    private val alarmSoundFiles by lazy { AlarmSoundFiles(applicationContext) }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -34,17 +35,42 @@ class MainActivity : FlutterActivity() {
                         try {
                             // Gắn cờ 0 để không bật bảng âm lượng hệ thống.
                             audio.setStreamVolume(AudioManager.STREAM_ALARM, index, 0)
-                            result.success(index)
+                            result.success(alarmVolumePercent(audio))
                         } catch (error: SecurityException) {
                             result.error("volume_denied", error.message, null)
                         }
                     }
-                    "getAlarmVolume" -> {
-                        val max = audio.getStreamMaxVolume(AudioManager.STREAM_ALARM)
-                        val current = audio.getStreamVolume(AudioManager.STREAM_ALARM)
-                        result.success(
-                            if (max == 0) 0 else Math.round(current * 100f / max)
-                        )
+                    "getAlarmVolume" -> result.success(alarmVolumePercent(audio))
+                    "supportsAlarmTimeout" -> result.success(Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
+                    "setAlarmVolumeControls" -> {
+                        volumeControlStream = if (call.argument<Boolean>("active") == true) {
+                            AudioManager.STREAM_ALARM
+                        } else {
+                            AudioManager.USE_DEFAULT_STREAM_TYPE
+                        }
+                        result.success(null)
+                    }
+                    "listAlarmSounds" -> result.success(alarmSoundFiles.list())
+                    "prepareAlarmSound" -> result.success(
+                        call.argument<String>("key")?.let { alarmSoundFiles.prepare(it) }
+                    )
+                    "clearAlarmSounds" -> {
+                        alarmSoundFiles.clear()
+                        result.success(null)
+                    }
+                    "importAlarmSound" -> {
+                        val path = call.argument<String>("path").orEmpty()
+                        val name = call.argument<String>("name").orEmpty()
+                        Thread {
+                            try {
+                                val key = alarmSoundFiles.importFile(path, name)
+                                runOnUiThread { result.success(key) }
+                            } catch (_: Exception) {
+                                runOnUiThread {
+                                    result.error("invalid_alarm_sound", "Không đọc được tệp âm thanh", null)
+                                }
+                            }
+                        }.start()
                     }
                     "openNotificationSettings" -> {
                         val settingsIntent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -60,6 +86,12 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+    }
+
+    private fun alarmVolumePercent(audio: AudioManager): Int {
+        val max = audio.getStreamMaxVolume(AudioManager.STREAM_ALARM)
+        val current = audio.getStreamVolume(AudioManager.STREAM_ALARM)
+        return if (max == 0) 0 else Math.round(current * 100f / max)
     }
 
     private fun configureUpdateChannel(flutterEngine: FlutterEngine) {

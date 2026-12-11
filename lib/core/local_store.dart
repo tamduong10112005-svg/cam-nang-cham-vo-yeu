@@ -499,6 +499,18 @@ class LocalStore extends ChangeNotifier {
   DateTime? get lastUpdateCheck =>
       DateTime.tryParse(_private['updateLastCheck'] as String? ?? '');
   bool get autoUpdateCheck => _private['autoUpdateCheck'] as bool? ?? true;
+  String get personalPeriodSymptoms =>
+      _private['personalPeriodSymptoms'] as String? ?? '';
+  String get personalPeriodCare =>
+      _private['personalPeriodCare'] as String? ?? '';
+
+  Future<void> savePersonalPeriodNotes(String symptoms, String care) async {
+    _private['personalPeriodSymptoms'] = symptoms.trim();
+    _private['personalPeriodCare'] = care.trim();
+    await _savePrivate();
+    notifyListeners();
+  }
+
   DateTime? get cycleStart =>
       DateTime.tryParse(_private['cycleStart'] as String? ?? '');
   int get cycleLength => (_private['cycleLength'] as num?)?.toInt() ?? 28;
@@ -1138,6 +1150,8 @@ class LocalStore extends ChangeNotifier {
         'reminderMinute': reminderMinute,
         'alarmSound': alarmSound,
         'alarmVolume': alarmVolume,
+        'personalPeriodSymptoms': personalPeriodSymptoms,
+        'personalPeriodCare': personalPeriodCare,
         'autoUpdateCheck': autoUpdateCheck,
         'updateLastCheck': lastUpdateCheck?.toIso8601String()
       },
@@ -1247,6 +1261,12 @@ class LocalStore extends ChangeNotifier {
       'autoUpdateCheck': settings['autoUpdateCheck'] is bool
           ? settings['autoUpdateCheck'] as bool
           : true,
+      'personalPeriodSymptoms': settings['personalPeriodSymptoms'] is String
+          ? settings['personalPeriodSymptoms'] as String
+          : '',
+      'personalPeriodCare': settings['personalPeriodCare'] is String
+          ? settings['personalPeriodCare'] as String
+          : '',
       'updateLastCheck': settings['updateLastCheck'] is String
           ? settings['updateLastCheck'] as String
           : null

@@ -12,6 +12,8 @@ import 'notification_service.dart';
 const _alarmIdRange = 10000000;
 const _snoozeIdBase = NotificationService.alarmIdBase + _alarmIdRange;
 const _snoozeAction = 'alarm_snooze_10';
+const alarmRingDuration = Duration(minutes: 1);
+const _legacyNoLoop = 'once_sound';
 
 /// Nút tắt dùng ActionBroadcastReceiver để hủy thông báo ngay trên Android.
 @pragma('vm:entry-point')
@@ -25,6 +27,7 @@ Future<void> alarmActionBackground(NotificationResponse response) async {
   final soundKey =
       values.length >= 3 ? _validSoundKey(values[1]) : alarmSounds.first.key;
   final vibrate = values.length < 3 || values[2] == '1';
+  final canLoop = values.isEmpty || values.last != _legacyNoLoop;
   final exact = await android?.canScheduleExactNotifications() ?? false;
   final offset =
       (response.id! - NotificationService.alarmIdBase) % _alarmIdRange;
@@ -34,12 +37,13 @@ Future<void> alarmActionBackground(NotificationResponse response) async {
     body: 'Ngủ thêm 10 phút — đã đến giờ dậy lại.',
     scheduledDate: tz.TZDateTime.now(tz.UTC).add(const Duration(minutes: 10)),
     notificationDetails: NotificationDetails(
-      android: _alarmAndroidDetails(soundKey, vibrate),
+      android: _alarmAndroidDetails(soundKey, vibrate, canLoop: canLoop),
     ),
     androidScheduleMode: exact
         ? AndroidScheduleMode.alarmClock
         : AndroidScheduleMode.inexactAllowWhileIdle,
-    payload: 'alarm_snooze:$soundKey:${vibrate ? 1 : 0}',
+    payload:
+        'alarm_snooze:$soundKey:${vibrate ? 1 : 0}${canLoop ? '' : ':$_legacyNoLoop'}',
   );
 }
 
@@ -58,14 +62,26 @@ const alarmSounds = <AlarmSound>[
 ];
 
 String alarmSoundLabel(String key) {
+  if (_isCustomSound(key)) return 'Âm thanh cá nhân';
   for (final sound in alarmSounds) {
     if (sound.key == key) return sound.label;
   }
   return alarmSounds.first.label;
 }
 
+final _customKey = RegExp(
+    r'^custom_[a-f0-9]{32}\.(mp3|m4a|aac|wav|ogg|opus|flac|amr|3gp|webm)$');
+bool _isCustomSound(String key) => _customKey.hasMatch(key);
+
 String _validSoundKey(String key) =>
-    alarmSounds.any((sound) => sound.key == key) ? key : alarmSounds.first.key;
+    _isCustomSound(key) || alarmSounds.any((sound) => sound.key == key)
+        ? key
+        : alarmSounds.first.key;
+
+AndroidNotificationSound _notificationSound(String key) => _isCustomSound(key)
+    ? UriAndroidNotificationSound(
+        'content://vn.camnangchamvoyeu.fileprovider/alarm_sounds/$key')
+    : RawResourceAndroidNotificationSound(key);
 
 String _alarmChannelId(String soundKey, bool vibrate) =>
     'alarm_alert_v2_${soundKey}_${vibrate ? 'vibrate' : 'sound'}';
@@ -74,7 +90,7 @@ String _alarmChannelName(String soundKey, bool vibrate) =>
     'Báo thức · ${alarmSoundLabel(soundKey)}${vibrate ? ' · Có rung' : ''}';
 
 AndroidNotificationDetails _alarmAndroidDetails(String soundKey, bool vibrate,
-        {bool test = false}) =>
+        {bool test = false, bool canLoop = true}) =>
     AndroidNotificationDetails(
       _alarmChannelId(soundKey, vibrate),
       _alarmChannelName(soundKey, vibrate),
@@ -86,14 +102,13 @@ AndroidNotificationDetails _alarmAndroidDetails(String soundKey, bool vibrate,
       audioAttributesUsage: AudioAttributesUsage.alarm,
       playSound: true,
       enableVibration: vibrate,
-      sound: RawResourceAndroidNotificationSound(soundKey),
+      sound: _notificationSound(soundKey),
       visibility: NotificationVisibility.public,
       autoCancel: false,
-      timeoutAfter:
-          (test ? const Duration(seconds: 15) : const Duration(minutes: 5))
-              .inMilliseconds,
+      timeoutAfter: (test ? const Duration(seconds: 15) : alarmRingDuration)
+          .inMilliseconds,
       // Android Notification.FLAG_INSISTENT: lặp chuông tới khi được tắt.
-      additionalFlags: Int32List.fromList([4]),
+      additionalFlags: !test && canLoop ? Int32List.fromList([4]) : null,
       actions: [
         if (!test)
           const AndroidNotificationAction(_snoozeAction, 'Ngủ thêm 10 phút'),
@@ -117,6 +132,11 @@ class AlarmService {
   AudioPlayer? _player;
   String? _previewKey;
   final List<Timer> _webTimers = [];
+  Timer? _ringStopTimer;
+  int _playbackGeneration = 0;
+
+  static bool get usesAndroidAlarmVolume =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
   /// Gọi khi trạng thái nghe thử đổi (bắt đầu hoặc kết thúc).
   VoidCallback? onPreviewChanged;
@@ -156,6 +176,7 @@ class AlarmService {
     }
 
     final canExact = await _canScheduleExact(plugin);
+    final canLoop = await _supportsAlarmTimeout();
     var exact = canExact;
     final schedules = <({
       AlarmEntry alarm,
@@ -186,7 +207,7 @@ class AlarmService {
     }
     for (final item in schedules) {
       final id = alarmNotificationId(item.alarm, item.slot);
-      final soundKey = _validSoundKey(item.alarm.soundKey);
+      final soundKey = await _resolveSoundKey(item.alarm.soundKey);
       final alarmDate = item.repeat == null
           ? tz.TZDateTime.from(item.date, tz.UTC)
           : tz.TZDateTime.from(item.date, tz.local);
@@ -199,11 +220,11 @@ class AlarmService {
                 ? 'Đã đến giờ báo thức'
                 : item.alarm.label.trim(),
             scheduledDate: alarmDate,
-            notificationDetails: _details(item.alarm),
+            notificationDetails: _details(item.alarm, soundKey, canLoop),
             androidScheduleMode: mode,
             matchDateTimeComponents: item.repeat,
             payload:
-                'alarm:$soundKey:${item.alarm.vibrate ? 1 : 0}:${item.alarm.id}',
+                'alarm:$soundKey:${item.alarm.vibrate ? 1 : 0}:${item.alarm.id}${canLoop ? '' : ':$_legacyNoLoop'}',
           );
       try {
         await schedule(exact
@@ -231,7 +252,7 @@ class AlarmService {
       _alarmChannelName(soundKey, vibrate),
       description: 'Âm thanh báo thức trong ứng dụng',
       importance: Importance.max,
-      sound: RawResourceAndroidNotificationSound(soundKey),
+      sound: _notificationSound(soundKey),
       enableVibration: vibrate,
       audioAttributesUsage: AudioAttributesUsage.alarm,
     ));
@@ -245,7 +266,7 @@ class AlarmService {
       return 'Android đang chặn thông báo của app. Hãy bật quyền thông báo trong Cài đặt.';
     }
     final plugin = notifications.plugin;
-    final key = _validSoundKey(sound);
+    final key = await _resolveSoundKey(sound);
     final android = await _createAlarmChannel(plugin, key, vibrate);
     final id = _alarmChannelId(key, vibrate);
     final channels = await android?.getNotificationChannels();
@@ -284,33 +305,126 @@ class AlarmService {
   }
 
   /// Đặt âm lượng loa báo thức của máy (Android) theo phần trăm 0–100.
-  Future<void> applySystemVolume(int volume) async {
-    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+  Future<int?> applySystemVolume(int volume) async {
+    if (!usesAndroidAlarmVolume) return null;
     try {
-      await _volumeChannel.invokeMethod<void>(
+      return await _volumeChannel.invokeMethod<int>(
           'setAlarmVolume', {'volume': volume.clamp(0, 100)});
     } catch (_) {
-      // Thiết bị không cho đổi âm lượng hệ thống: bỏ qua, vẫn giữ giá trị.
+      return readSystemVolume();
     }
   }
 
+  Future<int?> readSystemVolume() async {
+    if (!usesAndroidAlarmVolume) return null;
+    try {
+      return await _volumeChannel.invokeMethod<int>('getAlarmVolume');
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> useAlarmVolumeButtons(bool active) async {
+    if (!usesAndroidAlarmVolume) return;
+    try {
+      await _volumeChannel
+          .invokeMethod<void>('setAlarmVolumeControls', {'active': active});
+    } on PlatformException catch (_) {
+      // Thanh trượt vẫn đọc và ghi âm lượng nếu máy không đổi được phím.
+    } on MissingPluginException {
+      // Kênh Android chưa sẵn sàng.
+    }
+  }
+
+  Future<bool> _supportsAlarmTimeout() async {
+    if (!usesAndroidAlarmVolume) return true;
+    try {
+      return await _volumeChannel.invokeMethod<bool>('supportsAlarmTimeout') ??
+          false;
+    } on MissingPluginException {
+      return false;
+    }
+  }
+
+  Future<List<AlarmSound>> customSounds() async {
+    if (!usesAndroidAlarmVolume) return [];
+    final entries = await _volumeChannel
+            .invokeMapMethod<String, String>('listAlarmSounds') ??
+        {};
+    return entries.entries
+        .map((item) => AlarmSound(item.key, item.value))
+        .toList()
+      ..sort((a, b) => a.label.compareTo(b.label));
+  }
+
+  Future<String?> importSound(String path, String name) => _volumeChannel
+      .invokeMethod<String>('importAlarmSound', {'path': path, 'name': name});
+
+  Future<void> clearCustomSounds() async {
+    if (usesAndroidAlarmVolume) {
+      await _volumeChannel.invokeMethod<void>('clearAlarmSounds');
+    }
+  }
+
+  Future<String?> _customPath(String key) => usesAndroidAlarmVolume &&
+          _isCustomSound(key)
+      ? _volumeChannel.invokeMethod<String>('prepareAlarmSound', {'key': key})
+      : Future.value();
+
+  Future<String> _resolveSoundKey(String input) async {
+    final key = _validSoundKey(input);
+    if (_isCustomSound(key) && await _customPath(key) == null) {
+      return alarmSounds.first.key;
+    }
+    return key;
+  }
+
   /// Phát thử một âm báo thức, tự dừng âm đang phát trước đó.
-  Future<void> playPreview(String soundKey, int volumePercent) async {
+  Future<void> playPreview(String soundKey, int volumePercent) =>
+      _playSound(soundKey, volumePercent, loop: false);
+
+  Future<void> _playSound(String soundKey, int volumePercent,
+      {required bool loop}) async {
     final player = _ensurePlayer();
     await stopPreview();
+    final generation = _playbackGeneration;
     _previewKey = soundKey;
     onPreviewChanged?.call();
     try {
-      await player.setReleaseMode(ReleaseMode.stop);
-      await player.setVolume((volumePercent / 100).clamp(0.0, 1.0));
-      await player.play(AssetSource('sounds/$soundKey.wav'));
+      final path = await _customPath(soundKey);
+      final key = _isCustomSound(soundKey)
+          ? alarmSounds.first.key
+          : _validSoundKey(soundKey);
+      if (generation != _playbackGeneration) return;
+      await player.setReleaseMode(loop ? ReleaseMode.loop : ReleaseMode.stop);
+      await player.setVolume(
+          usesAndroidAlarmVolume ? 1.0 : (volumePercent / 100).clamp(0.0, 1.0));
+      if (usesAndroidAlarmVolume) {
+        await player.setAudioContext(AudioContext(
+            android: const AudioContextAndroid(
+          usageType: AndroidUsageType.alarm,
+          audioFocus: AndroidAudioFocus.gainTransient,
+        )));
+      }
+      if (generation != _playbackGeneration) return;
+      if (loop) {
+        _ringStopTimer =
+            Timer(alarmRingDuration, () => unawaited(stopPreview()));
+      }
+      await player.play(path == null
+          ? AssetSource('sounds/$key.wav')
+          : DeviceFileSource(path));
     } catch (_) {
+      if (generation != _playbackGeneration) return;
+      _ringStopTimer?.cancel();
       _previewKey = null;
       onPreviewChanged?.call();
     }
   }
 
   Future<void> stopPreview() async {
+    _playbackGeneration++;
+    _ringStopTimer?.cancel();
     final player = _player;
     _previewKey = null;
     onPreviewChanged?.call();
@@ -345,9 +459,11 @@ class AlarmService {
     }
   }
 
-  NotificationDetails _details(AlarmEntry alarm) => NotificationDetails(
+  NotificationDetails _details(
+          AlarmEntry alarm, String soundKey, bool canLoop) =>
+      NotificationDetails(
         android:
-            _alarmAndroidDetails(_validSoundKey(alarm.soundKey), alarm.vibrate),
+            _alarmAndroidDetails(soundKey, alarm.vibrate, canLoop: canLoop),
         iOS: const DarwinNotificationDetails(
             presentAlert: true,
             presentSound: true,
@@ -426,7 +542,7 @@ class AlarmService {
         } catch (_) {
           // Trình duyệt chặn thông báo: vẫn phát âm thanh khi tab đang mở.
         }
-        await playPreview(alarm.soundKey, alarm.volume);
+        await _playSound(alarm.soundKey, alarm.volume, loop: true);
         if (alarm.mode == 'once') {
           await store.setAlarmEnabled(alarm.id, false);
         }

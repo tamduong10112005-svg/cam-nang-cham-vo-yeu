@@ -130,7 +130,7 @@ class PeriodGuidePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Cẩm nang kỳ kinh')),
+        appBar: AppBar(title: const Text('Cẩm nang kỳ kinh phổ biến')),
         body: ListView(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
           children: [

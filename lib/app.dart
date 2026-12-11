@@ -131,8 +131,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   _MainTab _tab = _MainTab.home;
   CalendarSection _calendarSection = CalendarSection.month;
   String _reminderKind = 'Kỷ niệm';
-  Timer? _updateTimer;
   bool _checkingUpdates = false;
+  bool _wasPaused = false;
 
   @override
   void initState() {
@@ -152,16 +152,16 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _updateTimer?.cancel();
     super.dispose();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) {
+    if (state == AppLifecycleState.paused) {
+      _wasPaused = true;
+    } else if (state == AppLifecycleState.resumed && _wasPaused) {
+      _wasPaused = false;
       unawaited(_checkForUpdates());
-    } else {
-      _updateTimer?.cancel();
     }
   }
 
@@ -172,23 +172,12 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         _checkingUpdates) {
       return;
     }
-    _updateTimer?.cancel();
     _checkingUpdates = true;
     try {
       await ProfilePage.checkForUpdate(context,
           store: widget.store, automatic: true);
     } finally {
       _checkingUpdates = false;
-      if (mounted &&
-          WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
-        final lastCheck = widget.store.lastUpdateCheck;
-        const interval = ProfilePage.updateCheckInterval;
-        final remaining = lastCheck?.add(interval).difference(DateTime.now());
-        final delay = remaining != null && remaining > Duration.zero
-            ? remaining
-            : interval;
-        _updateTimer = Timer(delay, () => unawaited(_checkForUpdates()));
-      }
     }
   }
 

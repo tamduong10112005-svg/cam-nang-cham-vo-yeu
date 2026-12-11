@@ -3,6 +3,7 @@ import '../../core/local_store.dart';
 import '../../core/notification_service.dart';
 import '../../shared/widgets.dart';
 import 'period_guide_page.dart';
+import 'personal_period_page.dart';
 
 class CyclePage extends StatelessWidget {
   const CyclePage({super.key, required this.store});
@@ -35,7 +36,14 @@ class CyclePage extends StatelessWidget {
                       MaterialPageRoute(
                           builder: (_) => const PeriodGuidePage())),
                   icon: const Icon(Icons.menu_book_outlined),
-                  label: const Text('Cẩm nang kỳ kinh')),
+                  label: const Text('Cẩm nang phổ biến')),
+              OutlinedButton.icon(
+                  onPressed: () => Navigator.push<void>(
+                      context,
+                      MaterialPageRoute(
+                          builder: (_) => PersonalPeriodPage(store: store))),
+                  icon: const Icon(Icons.edit_note_outlined),
+                  label: const Text('Kỳ kinh cá nhân')),
               const SizedBox(height: 12),
               SoftCard(
                   child: Column(

@@ -12,6 +12,7 @@ import '../../core/notification_service.dart';
 import '../../core/safety_backup.dart';
 import '../../core/security.dart';
 import '../../shared/widgets.dart';
+import 'update_download_dialog.dart';
 
 class ProfilePage extends StatelessWidget {
   const ProfilePage({super.key, required this.store});
@@ -20,7 +21,6 @@ class ProfilePage extends StatelessWidget {
   /// Đọc versionName thật từ hệ điều hành một lần duy nhất.
   /// Không hardcode để bản cài luôn hiển thị đúng phiên bản.
   static final Future<String> _versionName = AppUpdateService.currentVersion;
-  static const updateCheckInterval = Duration(hours: 5);
   static bool _updateCheckInProgress = false;
   static const _fonts = <String, String>{
     'Roboto': 'Roboto',
@@ -280,7 +280,7 @@ class ProfilePage extends StatelessWidget {
                           contentPadding: EdgeInsets.zero,
                           title: const Text('Tự kiểm tra cập nhật'),
                           subtitle: const Text(
-                              'Kiểm tra khi mở app và sau mỗi 5 giờ khi đang sử dụng'),
+                              'Kiểm tra mỗi lần mở app hoặc quay lại app'),
                           value: store.autoUpdateCheck,
                           onChanged: (value) =>
                               store.saveAutoUpdateCheck(value)),
@@ -760,14 +760,7 @@ class ProfilePage extends StatelessWidget {
           .showSnackBar(SnackBar(content: Text(message)));
     }
 
-    if (automatic) {
-      if (!store.autoUpdateCheck) return;
-      final lastCheck = store.lastUpdateCheck;
-      if (lastCheck != null &&
-          DateTime.now().difference(lastCheck) < updateCheckInterval) {
-        return;
-      }
-    }
+    if (automatic && !store.autoUpdateCheck) return;
 
     if (kIsWeb) {
       if (!automatic) {
@@ -790,18 +783,23 @@ class ProfilePage extends StatelessWidget {
       return;
     }
 
+    final navigator = Navigator.of(context, rootNavigator: true);
+    DialogRoute<void>? checkRoute;
     if (!automatic) {
-      showDialog<void>(
+      checkRoute = DialogRoute<void>(
         context: context,
         barrierDismissible: false,
-        builder: (_) => const AlertDialog(
-          content: Row(children: [
+        builder: (_) => const PopScope<void>(
+          canPop: false,
+          child: AlertDialog(
+              content: Row(children: [
             CircularProgressIndicator(),
             SizedBox(width: 20),
             Expanded(child: Text('Đang kiểm tra phiên bản mới…')),
-          ]),
+          ])),
         ),
       );
+      navigator.push(checkRoute);
     }
     AppRelease? release;
     Object? checkError;
@@ -810,9 +808,12 @@ class ProfilePage extends StatelessWidget {
       await store.markUpdateChecked();
     } catch (error) {
       checkError = error;
+    } finally {
+      if (navigator.mounted && checkRoute?.isActive == true) {
+        navigator.removeRoute(checkRoute!);
+      }
     }
     if (!context.mounted) return;
-    if (!automatic) Navigator.of(context, rootNavigator: true).pop();
 
     if (checkError != null) {
       if (!automatic) showMessage('Không kiểm tra được: $checkError');
@@ -862,33 +863,11 @@ class ProfilePage extends StatelessWidget {
       }
       if (!context.mounted) return;
 
-      showDialog<void>(
+      await showDialog<void>(
         context: context,
         barrierDismissible: false,
-        builder: (_) => const AlertDialog(
-          content: Row(children: [
-            CircularProgressIndicator(),
-            SizedBox(width: 20),
-            Expanded(child: Text('Đang tải bản cập nhật…')),
-          ]),
-        ),
+        builder: (_) => UpdateDownloadDialog(release: availableRelease),
       );
-      var started = false;
-      Object? downloadError;
-      try {
-        started = await AppUpdateService.downloadAndInstall(availableRelease);
-      } catch (error) {
-        downloadError = error;
-      }
-      if (!context.mounted) return;
-      Navigator.of(context, rootNavigator: true).pop();
-      if (downloadError != null) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            content: Text('Không tải được bản cập nhật: $downloadError')));
-      } else if (!started) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-            content: Text('Android chưa cho phép cài gói cập nhật.')));
-      }
     } catch (error) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -1166,6 +1145,7 @@ Bạn có thể xóa dữ liệu trong ứng dụng hoặc gỡ ứng dụng. T�
     await store.clearAll();
     await NotificationService.instance.initialize();
     await NotificationService.instance.plugin.cancelAll();
+    await AlarmService.instance.clearCustomSounds();
     await NotificationService.instance.reschedule(store);
     await AlarmService.instance.rescheduleAlarms(store);
     if (context.mounted) {

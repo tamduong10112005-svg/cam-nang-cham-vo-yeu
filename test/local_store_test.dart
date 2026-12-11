@@ -6,6 +6,19 @@ import 'package:cam_nang_cham_vo_yeu/core/local_store.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  test('personal period notes stay private and survive backup restore',
+      () async {
+    final store = LocalStore();
+    await store.initialize();
+    await store.savePersonalPeriodNotes(' Đau lưng ', ' Chườm ấm ');
+    final backup = await store.exportData();
+    await store.savePersonalPeriodNotes('', '');
+    await store.importData(backup);
+    expect(store.personalPeriodSymptoms, 'Đau lưng');
+    expect(store.personalPeriodCare, 'Chườm ấm');
+    expect(store.cycles, isEmpty);
+  });
+
   setUp(() {
     SharedPreferences.setMockInitialValues({});
     FlutterSecureStorage.setMockInitialValues({});

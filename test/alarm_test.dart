@@ -43,6 +43,7 @@ void main() {
     expect(details['fullScreenIntent'], isFalse);
     expect(details['playSound'], isTrue);
     expect(details['enableVibration'], isFalse);
+    expect(details['timeoutAfter'], 60000);
   });
 
   group('AlarmEntry', () {
@@ -135,6 +136,34 @@ void main() {
     final details = args['platformSpecifics'] as Map;
     expect(details['scheduleMode'], 'alarmClock');
     expect(details['icon'], 'ic_alarm_notification');
+    expect(details['timeoutAfter'], 60000);
+  });
+
+  test('snooze schedules a personal audio file through the private provider',
+      () async {
+    AndroidFlutterLocalNotificationsPlugin.registerWith();
+    const channel = MethodChannel('dexterous.com/flutter/local_notifications');
+    const key = 'custom_0123456789abcdef0123456789abcdef.m4a';
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    final calls = <MethodCall>[];
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      calls.add(call);
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    await alarmActionBackground(const NotificationResponse(
+      notificationResponseType:
+          NotificationResponseType.selectedNotificationAction,
+      id: NotificationService.alarmIdBase + 31,
+      actionId: 'alarm_snooze_10',
+      payload: 'alarm:$key:1:test',
+    ));
+    final details = calls.last.arguments['platformSpecifics'] as Map;
+    expect(details['sound'],
+        'content://vn.camnangchamvoyeu.fileprovider/alarm_sounds/$key');
+    expect(details['enableVibration'], isTrue);
+    expect(details['additionalFlags'], [4]);
   });
 
   group('nextOccurrence', () {
