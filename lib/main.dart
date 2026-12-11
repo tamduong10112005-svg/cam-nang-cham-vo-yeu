@@ -19,7 +19,7 @@ Future<void> _refreshNotifications(LocalStore store) async {
     await NotificationService.instance.initialize(
       onBackgroundResponse: alarmActionBackground,
     );
-    await AlarmService.instance.rescheduleAlarms(store);
+    await AlarmService.instance.rescheduleAlarms(store, preserveOverdue: true);
     await NotificationService.instance.reschedule(store);
   } catch (error) {
     debugPrint('Không làm mới được lịch thông báo: $error');

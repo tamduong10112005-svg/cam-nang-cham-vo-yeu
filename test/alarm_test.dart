@@ -94,6 +94,47 @@ void main() {
     });
   });
 
+  test(
+      'a future calendar date uses Android alarm-clock delivery at its local time',
+      () async {
+    AndroidFlutterLocalNotificationsPlugin.registerWith();
+    SharedPreferences.setMockInitialValues({});
+    FlutterSecureStorage.setMockInitialValues({});
+    final store = LocalStore();
+    await store.initialize();
+    final now = DateTime.now();
+    final chosenDate = DateTime(now.year, now.month, now.day + 3, 7, 15);
+    await store.saveAlarm(AlarmEntry(
+      id: 'calendar-date',
+      mode: 'once',
+      oneShotDate: chosenDate.toIso8601String(),
+      hour: 7,
+      minute: 15,
+    ));
+    const channel = MethodChannel('dexterous.com/flutter/local_notifications');
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    final calls = <MethodCall>[];
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      calls.add(call);
+      if (call.method == 'initialize' ||
+          call.method == 'canScheduleExactNotifications') return true;
+      if (call.method == 'pendingNotificationRequests') return <dynamic>[];
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+    expect(await AlarmService.instance.rescheduleAlarms(store), isTrue);
+    final args = calls
+        .singleWhere((call) => call.method == 'zonedSchedule')
+        .arguments as Map;
+    expect(DateTime.parse(args['scheduledDateTimeISO8601'] as String).toLocal(),
+        chosenDate);
+    final details = args['platformSpecifics'] as Map;
+    expect(details['scheduleMode'], 'alarmClock');
+    expect(details['icon'], 'ic_alarm_notification');
+  });
+
   group('nextOccurrence', () {
     final now = DateTime(2026, 12, 4, 10, 30); // Thứ 6.
 

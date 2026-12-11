@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+## [1.0.16] — 2026-12-11
+- Đặt báo thức một lần theo ngày trên lịch và kiểm tra ngày giờ trước khi lưu.
+- Android dùng lịch báo thức hệ thống khi có quyền chính xác. Thêm nút thử thông báo, kiểm tra âm lượng và mở cài đặt thông báo.
+
 ## [1.0.15] — 2026-12-10
 - Sửa luồng báo thức Android có thể mở màn hình đen và làm chuông ngừng sớm. Thông báo báo thức có nút Tắt và Ngủ thêm 10 phút.
 
@@ -50,7 +54,8 @@
 ## [1.0.8] trở về trước
 - Các bản xây dựng nền tảng: mã hóa AES-GCM danh sách dữ liệu, PIN PBKDF2 và khóa sinh trắc học, sao lưu/khôi phục, lịch chu kỳ tham khảo, danh sách điểm hẹn và sổ tay yêu thích, bản PWA cho iPhone.
 
-[Unreleased]: https://github.com/tamduong10112005-svg/cam-nang-cham-vo-yeu/compare/v1.0.15...HEAD
+[Unreleased]: https://github.com/tamduong10112005-svg/cam-nang-cham-vo-yeu/compare/v1.0.16...HEAD
+[1.0.16]: https://github.com/tamduong10112005-svg/cam-nang-cham-vo-yeu/releases/tag/v1.0.16
 [1.0.15]: https://github.com/tamduong10112005-svg/cam-nang-cham-vo-yeu/releases/tag/v1.0.15
 [1.0.14]: https://github.com/tamduong10112005-svg/cam-nang-cham-vo-yeu/releases/tag/v1.0.14
 [1.0.13]: https://github.com/tamduong10112005-svg/cam-nang-cham-vo-yeu/releases/tag/v1.0.13

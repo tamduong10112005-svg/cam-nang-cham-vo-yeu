@@ -45,7 +45,7 @@ class NotificationService {
     await _plugin.initialize(
         settings: const InitializationSettings(
           web: WebInitializationSettings(),
-          android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+          android: AndroidInitializationSettings('ic_alarm_notification'),
           iOS: DarwinInitializationSettings(
               requestAlertPermission: false,
               requestBadgePermission: false,

@@ -46,6 +46,17 @@ class MainActivity : FlutterActivity() {
                             if (max == 0) 0 else Math.round(current * 100f / max)
                         )
                     }
+                    "openNotificationSettings" -> {
+                        val settingsIntent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                                .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+                        } else {
+                            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                                .setData(Uri.parse("package:$packageName"))
+                        }
+                        startActivity(settingsIntent)
+                        result.success(null)
+                    }
                     else -> result.notImplemented()
                 }
             }

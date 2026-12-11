@@ -20,6 +20,8 @@ const _weekdayLabels = [
 ];
 
 String _two(int value) => value.toString().padLeft(2, '0');
+String _alarmDateLabel(DateTime date) =>
+    '${_two(date.day)}/${_two(date.month)}/${date.year}';
 
 String alarmTimeText(AlarmEntry alarm) =>
     '${_two(alarm.hour)}:${_two(alarm.minute)}';
@@ -31,9 +33,7 @@ String alarmRepeatText(AlarmEntry alarm) {
   switch (alarm.mode) {
     case 'once':
       final date = DateTime.tryParse(alarm.oneShotDate ?? '');
-      return date == null
-          ? 'Một lần'
-          : 'Một lần · ${_two(date.day)}/${_two(date.month)}/${date.year}';
+      return date == null ? 'Một lần' : 'Một lần · ${_alarmDateLabel(date)}';
     case 'weekdays':
       final days = alarm.weekdays.where((day) => day >= 1 && day <= 7).toList()
         ..sort();
@@ -59,7 +59,8 @@ String alarmNextText(DateTime? next) {
   if (difference <= 0) return 'Tiếp theo: Hôm nay $time';
   if (difference == 1) return 'Tiếp theo: Ngày mai $time';
   if (difference < 7) {
-    return 'Tiếp theo: ${weekdayLabel(next.weekday)}, $time';
+    return 'Tiếp theo: ${weekdayLabel(next.weekday)}, '
+        '${_two(next.day)}/${_two(next.month)} $time';
   }
   return 'Tiếp theo: ${weekdayLabel(next.weekday)}, '
       '${_two(next.day)}/${_two(next.month)} $time';
@@ -279,6 +280,7 @@ class _AlarmEditorSheetState extends State<AlarmEditorSheet> {
   late int _volume;
   String? _error;
   bool _saving = false;
+  bool _testing = false;
   String? _playingKey;
 
   @override
@@ -287,11 +289,15 @@ class _AlarmEditorSheetState extends State<AlarmEditorSheet> {
     final alarm = widget.alarm;
     _label = TextEditingController(text: alarm?.label ?? '');
     _time = TimeOfDay(hour: alarm?.hour ?? 7, minute: alarm?.minute ?? 0);
-    _mode = alarm?.mode ?? 'daily';
-    _oneShotDate = DateTime.tryParse(alarm?.oneShotDate ?? '');
+    _mode = alarm?.mode ?? 'once';
     _weekdays = {...?alarm?.weekdays};
     _monthDay = alarm?.monthDay ?? 1;
     final now = DateTime.now();
+    final defaultTime =
+        DateTime(now.year, now.month, now.day, _time.hour, _time.minute);
+    _oneShotDate = DateTime.tryParse(alarm?.oneShotDate ?? '') ??
+        DateTime(
+            now.year, now.month, now.day + (defaultTime.isAfter(now) ? 0 : 1));
     _month = alarm?.month ?? now.month;
     _dayOfMonth = alarm?.dayOfMonth ?? now.day;
     _vibrate = alarm?.vibrate ?? true;
@@ -327,13 +333,39 @@ class _AlarmEditorSheetState extends State<AlarmEditorSheet> {
   }
 
   Future<void> _pickOneShotDate() async {
-    final today = DateTime.now();
+    final today = DateUtils.dateOnly(DateTime.now());
+    final last = DateTime(today.year + 5, 12, 31);
+    final savedDate = _oneShotDate;
+    final initial = savedDate == null ||
+            savedDate.isBefore(today) ||
+            savedDate.isAfter(last)
+        ? today
+        : savedDate;
     final picked = await showDatePicker(
         context: context,
-        initialDate: _oneShotDate ?? today,
-        firstDate: DateTime(today.year, today.month, today.day),
-        lastDate: DateTime(today.year + 5));
+        initialDate: initial,
+        firstDate: today,
+        lastDate: last,
+        helpText: 'Chọn ngày báo thức',
+        cancelText: 'Hủy',
+        confirmText: 'Chọn');
     if (picked != null && mounted) setState(() => _oneShotDate = picked);
+  }
+
+  Future<void> _testAndroidAlert() async {
+    setState(() => _testing = true);
+    String message;
+    try {
+      message =
+          await AlarmService.instance.testAndroidAlert(_soundKey, _vibrate);
+    } catch (_) {
+      message =
+          'Không gửi được thông báo thử. Hãy kiểm tra cài đặt thông báo Android.';
+    }
+    if (!mounted) return;
+    setState(() => _testing = false);
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> _togglePreview(String soundKey) async {
@@ -372,19 +404,40 @@ class _AlarmEditorSheetState extends State<AlarmEditorSheet> {
       month: mode == 'yearly' ? _month : null,
       dayOfMonth: mode == 'yearly' ? _dayOfMonth : null,
     );
-    await widget.store.saveAlarm(alarm);
-    await widget.store.saveAlarmDefaults(soundKey: _soundKey, volume: _volume);
-    var notificationsAllowed = true;
-    if (alarm.enabled) {
-      await AlarmService.instance.applySystemVolume(alarm.volume);
-      notificationsAllowed =
-          await NotificationService.instance.requestPermission();
-      await AlarmService.instance.ensureExactPermission();
-    }
-    final exact = await AlarmService.instance.rescheduleAlarms(widget.store);
-    if (mounted) {
-      if (!notificationsAllowed) _showAlarmPermissionHint(context);
-      Navigator.pop(context, exact);
+    try {
+      if (mode == 'once' && nextOccurrence(alarm, DateTime.now()) == null) {
+        setState(
+            () => _error = 'Giờ đã qua. Hãy chọn ngày và giờ trong tương lai.');
+        return;
+      }
+      var notificationsAllowed = true;
+      if (alarm.enabled) {
+        notificationsAllowed =
+            await NotificationService.instance.requestPermission();
+        await AlarmService.instance.ensureExactPermission();
+        if (mode == 'once' && nextOccurrence(alarm, DateTime.now()) == null) {
+          if (mounted) {
+            setState(() => _error = 'Giờ đã qua. Hãy chọn một giờ khác.');
+          }
+          return;
+        }
+        await AlarmService.instance.applySystemVolume(alarm.volume);
+      }
+      await widget.store.saveAlarm(alarm);
+      await widget.store
+          .saveAlarmDefaults(soundKey: _soundKey, volume: _volume);
+      final exact = await AlarmService.instance.rescheduleAlarms(widget.store);
+      if (mounted) {
+        if (!notificationsAllowed) _showAlarmPermissionHint(context);
+        Navigator.pop(context, exact);
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() => _error =
+            'Chưa lập được lịch báo thức. Hãy kiểm tra quyền Android và thử lại.');
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
     }
   }
 
@@ -401,6 +454,17 @@ class _AlarmEditorSheetState extends State<AlarmEditorSheet> {
                     style: const TextStyle(
                         fontSize: 21, fontWeight: FontWeight.w800)),
                 const SizedBox(height: 12),
+                if (_mode == 'once') ...[
+                  SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton.icon(
+                          onPressed: _pickOneShotDate,
+                          icon: const Icon(Icons.calendar_month),
+                          label: Text(_oneShotDate == null
+                              ? 'Chọn ngày báo thức'
+                              : 'Ngày báo thức: ${_alarmDateLabel(_oneShotDate!)}'))),
+                  const SizedBox(height: 8),
+                ],
                 Row(children: [
                   Expanded(
                       child: OutlinedButton.icon(
@@ -416,7 +480,7 @@ class _AlarmEditorSheetState extends State<AlarmEditorSheet> {
                     initialValue: _mode,
                     decoration: const InputDecoration(labelText: 'Kiểu lặp'),
                     items: const [
-                      DropdownMenuItem(value: 'once', child: Text('Một lần')),
+                      DropdownMenuItem(value: 'once', child: Text('Không lặp')),
                       DropdownMenuItem(
                           value: 'daily', child: Text('Hằng ngày')),
                       DropdownMenuItem(
@@ -429,17 +493,6 @@ class _AlarmEditorSheetState extends State<AlarmEditorSheet> {
                     onChanged: (value) {
                       if (value != null) setState(() => _mode = value);
                     }),
-                if (_mode == 'once')
-                  Padding(
-                      padding: const EdgeInsets.only(top: 8),
-                      child: OutlinedButton.icon(
-                          onPressed: _pickOneShotDate,
-                          icon: const Icon(Icons.calendar_month),
-                          label: Text(_oneShotDate == null
-                              ? 'Chọn ngày reo (bắt buộc)'
-                              : 'Ngày ${_two(_oneShotDate!.day)}/'
-                                  '${_two(_oneShotDate!.month)}/'
-                                  '${_oneShotDate!.year}'))),
                 if (_mode == 'weekdays')
                   Padding(
                       padding: const EdgeInsets.only(top: 8),
@@ -535,6 +588,17 @@ class _AlarmEditorSheetState extends State<AlarmEditorSheet> {
                 const Text('Âm thanh báo thức',
                     style:
                         TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android)
+                  TextButton.icon(
+                      onPressed: _testing || _saving ? null : _testAndroidAlert,
+                      icon: const Icon(Icons.notifications_active_outlined),
+                      label: const Text('Thử thông báo và chuông')),
+                if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android)
+                  TextButton.icon(
+                      onPressed:
+                          AlarmService.instance.openAndroidNotificationSettings,
+                      icon: const Icon(Icons.settings_outlined),
+                      label: const Text('Cài đặt thông báo Android')),
                 for (final sound in alarmSounds)
                   ListTile(
                     contentPadding: EdgeInsets.zero,
