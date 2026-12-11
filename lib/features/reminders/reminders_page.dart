@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/local_store.dart';
 import '../../core/notification_service.dart';
 import '../../shared/widgets.dart';
-import 'alarm_view.dart';
 
 class RemindersPage extends StatefulWidget {
   const RemindersPage(
@@ -42,73 +41,48 @@ class _RemindersPageState extends State<RemindersPage> {
                 (a.date ?? DateTime(2200)).compareTo(b.date ?? DateTime(2200)));
           final rainy =
               widget.store.seasonMonths.contains(DateTime.now().month);
-          final isAlarm = _kind == 'Báo thức';
           return Scaffold(
             backgroundColor: Colors.transparent,
             floatingActionButton: FloatingActionButton.extended(
-                onPressed: isAlarm
-                    ? () => openAlarmEditor(context, widget.store)
-                    : () => _edit(),
+                onPressed: () => _edit(),
                 icon: const Icon(Icons.add),
-                label: Text(isAlarm ? 'Thêm báo thức' : 'Thêm lịch')),
+                label: const Text('Thêm lịch')),
             body:
                 Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const PageHeading(
-                  eyebrow: 'Chu đáo mỗi ngày',
-                  title: 'Lịch & nhắc nhở',
-                  subtitle:
-                      'Kỷ niệm, việc chăm sóc, sức khỏe và báo thức — lưu trên máy.'),
               Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
-                  child: SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: SegmentedButton<String>(
-                          segments: const [
-                            ButtonSegment(
-                                value: 'Kỷ niệm',
-                                label: Text('Kỷ niệm'),
-                                icon: Icon(Icons.celebration_outlined)),
-                            ButtonSegment(
-                                value: 'Việc chăm sóc',
-                                label: Text('Việc cần làm'),
-                                icon: Icon(Icons.checklist)),
-                            ButtonSegment(
-                                value: 'Sức khỏe',
-                                label: Text('Sức khỏe'),
-                                icon: Icon(Icons.health_and_safety_outlined)),
-                            ButtonSegment(
-                                value: 'Báo thức',
-                                label: Text('Báo thức'),
-                                icon: Icon(Icons.alarm)),
-                          ],
-                          selected: {
-                            _kind
-                          },
-                          onSelectionChanged: (s) =>
-                              setState(() => _kind = s.first)))),
+                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+                  child: Wrap(spacing: 8, runSpacing: 4, children: [
+                    for (final filter in const {
+                      'Kỷ niệm': 'Kỷ niệm',
+                      'Việc chăm sóc': 'Việc cần làm',
+                      'Sức khỏe': 'Sức khỏe',
+                      'Lịch hẹn': 'Lịch hẹn',
+                    }.entries)
+                      ChoiceChip(
+                        label: Text(filter.value),
+                        selected: _kind == filter.key,
+                        onSelected: (_) => setState(() => _kind = filter.key),
+                      ),
+                  ])),
               const SizedBox(height: 12),
               Expanded(
                   child: ListView(
                       padding: const EdgeInsets.fromLTRB(20, 0, 20, 100),
                       children: [
-                    if (isAlarm)
-                      AlarmListSection(store: widget.store)
-                    else ...[
-                      _searchRow(),
-                      if (_kind == 'Kỷ niệm') _seasonPanel(rainy),
-                      if (entries.isEmpty) _emptyState(),
-                      if (kIsWeb) _webReminderNotice(),
-                      ...entries.map(_entryCard),
-                      if (_kind == 'Kỷ niệm')
-                        const Padding(
-                            padding: EdgeInsets.only(top: 12),
-                            child: Text(
-                                'Kỷ niệm được nhắc trước 7, 3, 1 ngày và đúng ngày. Thông báo chỉ ghi nội dung chung để giữ riêng tư.',
-                                style: TextStyle(
-                                    fontSize: 12,
-                                    height: 1.45,
-                                    color: Color(0xFF826E77)))),
-                    ],
+                    _searchRow(),
+                    if (_kind == 'Kỷ niệm') _seasonPanel(rainy),
+                    if (entries.isEmpty) _emptyState(),
+                    if (kIsWeb) _webReminderNotice(),
+                    ...entries.map(_entryCard),
+                    if (_kind == 'Kỷ niệm')
+                      const Padding(
+                          padding: EdgeInsets.only(top: 12),
+                          child: Text(
+                              'Kỷ niệm được nhắc trước 7, 3, 1 ngày và đúng ngày. Thông báo chỉ ghi nội dung chung để giữ riêng tư.',
+                              style: TextStyle(
+                                  fontSize: 12,
+                                  height: 1.45,
+                                  color: Color(0xFF826E77)))),
                   ])),
             ]),
           );

@@ -69,12 +69,7 @@ class HomePage extends StatelessWidget {
                       backgroundColor: Color(0xFFF5DCE5),
                       child: Icon(Icons.favorite, color: Color(0xFFB85F7D)))
                 ]),
-                const SizedBox(height: 12),
-                FilledButton.icon(
-                    onPressed: () => onOpen('calendar'),
-                    icon: const Icon(Icons.calendar_month_outlined),
-                    label: const Text('Lịch cá nhân')),
-                const SizedBox(height: 16),
+                const SizedBox(height: 22),
                 Container(
                     padding: const EdgeInsets.all(22),
                     decoration: BoxDecoration(
@@ -143,7 +138,7 @@ class HomePage extends StatelessWidget {
                       icon: Icons.alarm,
                       title: 'Báo thức gần nhất',
                       detail: nextAlarm == null
-                          ? 'Chưa đặt báo thức nào trong tab Nhắc nhở'
+                          ? 'Chưa đặt báo thức nào'
                           : alarmDetail(nextAlarm.when!, nextAlarm.alarm.label),
                       onTap: () => onOpen('alarms')),
                 ])),

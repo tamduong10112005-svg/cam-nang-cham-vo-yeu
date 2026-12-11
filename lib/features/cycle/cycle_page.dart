@@ -44,9 +44,11 @@ class CyclePage extends StatelessWidget {
                     Row(children: [
                       const Icon(Icons.lock_outline, color: Color(0xFFB85F7D)),
                       const SizedBox(width: 8),
-                      Text('Thông tin lưu trên thiết bị',
-                          style: TextStyle(
-                              color: Colors.brown.shade500, fontSize: 13))
+                      Expanded(
+                        child: Text('Thông tin lưu trên thiết bị',
+                            style: TextStyle(
+                                color: Colors.brown.shade500, fontSize: 13)),
+                      ),
                     ]),
                     const SizedBox(height: 18),
                     Text(cycleStatusText,

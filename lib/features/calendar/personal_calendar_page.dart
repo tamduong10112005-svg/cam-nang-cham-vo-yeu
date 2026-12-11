@@ -10,8 +10,9 @@ import '../reminders/reminders_page.dart';
 import 'calendar_entries.dart';
 
 class PersonalCalendarPage extends StatefulWidget {
-  const PersonalCalendarPage({super.key, required this.store});
+  const PersonalCalendarPage({super.key, required this.store, this.shortcuts});
   final LocalStore store;
+  final Widget? shortcuts;
 
   @override
   State<PersonalCalendarPage> createState() => _PersonalCalendarPageState();
@@ -56,6 +57,10 @@ class _PersonalCalendarPageState extends State<PersonalCalendarPage> {
             return ListView(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
               children: [
+                if (widget.shortcuts case final shortcuts?) ...[
+                  shortcuts,
+                  const SizedBox(height: 8),
+                ],
                 SoftCard(
                     child: Column(children: [
                   Row(children: [

@@ -16,7 +16,8 @@
 - Địa điểm có tên, địa chỉ và đường dẫn riêng. Mở bản đồ dùng đường dẫn nếu có; nếu không, tìm theo địa chỉ mà không nối tên quán vào truy vấn.
 - Chu kỳ lưu lịch sử, triệu chứng, tâm trạng và mức đau. Dự đoán tính theo độ dài trung bình của các kỳ gần nhất và có cửa sổ tham khảo quanh ngày rụng trứng; chỉ để tham khảo, không chẩn đoán và không dùng để tránh thai.
 - Nhắc nhở hỗ trợ lịch theo giờ/phút và lặp hằng ngày, hằng tuần, hằng tháng hoặc hằng năm; tìm kiếm, ẩn việc đã xong, và tách riêng "bật nhắc" với "hiện nội dung trên màn hình khóa".
-- Báo thức nằm trong tab Nhắc nhở: đặt giờ/phút, nhãn, lặp một lần, hằng ngày, theo thứ trong tuần, hằng tháng hoặc hằng năm; chọn âm thanh có nghe thử, chỉnh âm lượng và rung. Trên Android báo thức reo qua thông báo hệ thống, có nút Tắt và Ngủ thêm 10 phút. Trên PWA báo thức chỉ reo khi tab đang mở.
+- Tab Lịch mở lịch tháng và có lối vào Báo thức, Đi chơi, Chu kỳ và Nhắc nhở. Mục Nhắc nhở lọc theo kỷ niệm, việc cần làm, sức khỏe hoặc lịch hẹn.
+- Vào **Lịch → Báo thức** để đặt giờ/phút, nhãn, chế độ lặp, âm thanh, âm lượng và rung. Trên Android báo thức reo qua thông báo hệ thống, có nút Tắt và Ngủ thêm 10 phút. Trên PWA báo thức chỉ reo khi tab đang mở.
 - Kỷ niệm hỗ trợ nhắc trước ngày; việc chăm sóc có ưu tiên và trạng thái; có thể quản lý tháng mùa mưa.
 - Lịch đi chơi cho phép tạo nhiều kế hoạch, sắp xếp lại thứ tự, thêm các điểm đến theo khung giờ, ghi chú, địa chỉ/liên kết, ảnh và chi phí; có tổng chi phí và chia sẻ lịch trình.
 - Hồ sơ có biệt danh, PIN, sinh trắc học nếu thiết bị hỗ trợ, sao lưu/khôi phục dữ liệu và cài đặt giao diện.

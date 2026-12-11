@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+## [1.0.19]
+- Rút thanh điều hướng còn Trang chủ, Lịch, Sổ tay và Hồ sơ. Tab Lịch mở lịch tháng và chứa màn quản lý Báo thức, Đi chơi, Chu kỳ và Nhắc nhở.
+- Nhắc nhở có bộ lọc kỷ niệm, việc cần làm, sức khỏe và lịch hẹn.
+
 ## [1.0.18]
 - Thêm lịch cá nhân theo tháng, gom báo thức, lịch hẹn, đi chơi và chu kỳ. Thêm mục từ ngày đang chọn.
 - Cho gắn ngày cho chuyến đi mới và đã lưu.
@@ -59,7 +63,8 @@
 ## [1.0.8] trở về trước
 - Các bản xây dựng nền tảng: mã hóa AES-GCM danh sách dữ liệu, PIN PBKDF2 và khóa sinh trắc học, sao lưu/khôi phục, lịch chu kỳ tham khảo, danh sách điểm hẹn và sổ tay yêu thích, bản PWA cho iPhone.
 
-[Unreleased]: https://github.com/tamduong10112005-svg/cam-nang-cham-vo-yeu/compare/v1.0.18...HEAD
+[Unreleased]: https://github.com/tamduong10112005-svg/cam-nang-cham-vo-yeu/compare/v1.0.19...HEAD
+[1.0.19]: https://github.com/tamduong10112005-svg/cam-nang-cham-vo-yeu/releases/tag/v1.0.19
 [1.0.18]: https://github.com/tamduong10112005-svg/cam-nang-cham-vo-yeu/releases/tag/v1.0.18
 [1.0.17]: https://github.com/tamduong10112005-svg/cam-nang-cham-vo-yeu/releases/tag/v1.0.17
 [1.0.15]: https://github.com/tamduong10112005-svg/cam-nang-cham-vo-yeu/releases/tag/v1.0.15

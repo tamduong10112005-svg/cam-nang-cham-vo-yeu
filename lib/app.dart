@@ -7,13 +7,10 @@ import 'core/app_update_service.dart';
 import 'core/local_store.dart';
 import 'core/security.dart';
 import 'core/stored_image.dart';
-import 'features/cycle/cycle_page.dart';
-import 'features/calendar/personal_calendar_page.dart';
+import 'features/calendar/calendar_hub.dart';
 import 'features/home/home_page.dart';
 import 'features/notebook/notebook_page.dart';
-import 'features/outings/outings_page.dart';
 import 'features/profile/profile_page.dart';
-import 'features/reminders/reminders_page.dart';
 import 'features/reminders/season_tips_page.dart';
 
 const _rose = Color(0xFFB85F7D);
@@ -131,7 +128,8 @@ class MainShell extends StatefulWidget {
 }
 
 class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
-  int _index = 0;
+  _MainTab _tab = _MainTab.home;
+  CalendarSection _calendarSection = CalendarSection.month;
   String _reminderKind = 'Kỷ niệm';
   Timer? _updateTimer;
   bool _checkingUpdates = false;
@@ -195,32 +193,31 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   }
 
   void _open(String destination) {
-    if (destination == 'calendar') {
-      Navigator.of(context).push(MaterialPageRoute<void>(
-          builder: (_) => PersonalCalendarPage(store: widget.store)));
-      return;
-    }
     if (destination == 'season') {
       Navigator.of(context).push(MaterialPageRoute(
           builder: (_) => SeasonTipsPage(store: widget.store)));
       return;
     }
     setState(() {
-      if (destination == 'cycle') {
-        _index = 2;
-      } else if (destination == 'notebook') {
-        _index = 1;
-      } else if (destination == 'alarms') {
-        _index = 4;
-        _reminderKind = 'Báo thức';
-      } else {
-        _index = 4;
-        _reminderKind = switch (destination) {
-          'tasks' => 'Việc chăm sóc',
-          'anniversary' => 'Kỷ niệm',
-          _ => 'Kỷ niệm',
-        };
+      if (destination == 'notebook') {
+        _tab = _MainTab.notebook;
+        return;
       }
+      _tab = _MainTab.calendar;
+      _calendarSection = switch (destination) {
+        'cycle' => CalendarSection.cycle,
+        'alarms' => CalendarSection.alarms,
+        'tasks' || 'anniversary' => CalendarSection.reminders,
+        _ => CalendarSection.month,
+      };
+      _reminderKind = destination == 'tasks' ? 'Việc chăm sóc' : 'Kỷ niệm';
+    });
+  }
+
+  void _openCalendarSection(CalendarSection section) {
+    setState(() {
+      _calendarSection = section;
+      _reminderKind = 'Kỷ niệm';
     });
   }
 
@@ -228,51 +225,58 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     final pages = [
       HomePage(store: widget.store, onOpen: _open),
-      NotebookPage(store: widget.store),
-      CyclePage(store: widget.store),
-      OutingsPage(store: widget.store),
-      RemindersPage(
-          key: ValueKey(_reminderKind),
+      CalendarHub(
           store: widget.store,
-          initialKind: _reminderKind),
+          section: _calendarSection,
+          onOpen: _openCalendarSection,
+          reminderKind: _reminderKind),
+      NotebookPage(store: widget.store),
       ProfilePage(store: widget.store),
     ];
-    return Scaffold(
-      body: SafeArea(
-          bottom: false, child: IndexedStack(index: _index, children: pages)),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _index,
-        onDestinationSelected: (index) => setState(() => _index = index),
-        destinations: const [
-          NavigationDestination(
-              icon: Icon(Icons.home_outlined),
-              selectedIcon: Icon(Icons.home),
-              label: 'Trang chủ'),
-          NavigationDestination(
-              icon: Icon(Icons.menu_book_outlined),
-              selectedIcon: Icon(Icons.menu_book),
-              label: 'Sổ tay'),
-          NavigationDestination(
-              icon: Icon(Icons.calendar_month_outlined),
-              selectedIcon: Icon(Icons.calendar_month),
-              label: 'Chu kỳ'),
-          NavigationDestination(
-              icon: Icon(Icons.map_outlined),
-              selectedIcon: Icon(Icons.map),
-              label: 'Đi chơi'),
-          NavigationDestination(
-              icon: Icon(Icons.notifications_none),
-              selectedIcon: Icon(Icons.notifications),
-              label: 'Nhắc nhở'),
-          NavigationDestination(
-              icon: Icon(Icons.person_outline),
-              selectedIcon: Icon(Icons.person),
-              label: 'Hồ sơ'),
-        ],
+    final inCalendarSection =
+        _tab == _MainTab.calendar && _calendarSection != CalendarSection.month;
+    return PopScope<void>(
+      canPop: !inCalendarSection,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && inCalendarSection) {
+          _openCalendarSection(CalendarSection.month);
+        }
+      },
+      child: Scaffold(
+        body: SafeArea(
+            bottom: false,
+            child: IndexedStack(index: _tab.index, children: pages)),
+        bottomNavigationBar: NavigationBar(
+          selectedIndex: _tab.index,
+          onDestinationSelected: (index) => setState(() {
+            _tab = _MainTab.values[index];
+            _calendarSection = CalendarSection.month;
+          }),
+          destinations: const [
+            NavigationDestination(
+                icon: Icon(Icons.home_outlined),
+                selectedIcon: Icon(Icons.home),
+                label: 'Trang chủ'),
+            NavigationDestination(
+                icon: Icon(Icons.calendar_month_outlined),
+                selectedIcon: Icon(Icons.calendar_month),
+                label: 'Lịch'),
+            NavigationDestination(
+                icon: Icon(Icons.menu_book_outlined),
+                selectedIcon: Icon(Icons.menu_book),
+                label: 'Sổ tay'),
+            NavigationDestination(
+                icon: Icon(Icons.person_outline),
+                selectedIcon: Icon(Icons.person),
+                label: 'Hồ sơ'),
+          ],
+        ),
       ),
     );
   }
 }
+
+enum _MainTab { home, calendar, notebook, profile }
 
 class LockGate extends StatefulWidget {
   const LockGate({super.key, required this.store});
