@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/local_store.dart';
 import '../../core/notification_service.dart';
 import '../../shared/widgets.dart';
+import 'period_guide_page.dart';
 
 class CyclePage extends StatelessWidget {
   const CyclePage({super.key, required this.store});
@@ -28,6 +29,14 @@ class CyclePage extends StatelessWidget {
                   eyebrow: 'Chăm sóc riêng tư',
                   title: 'Theo dõi chu kỳ',
                   subtitle: 'Ghi nhận nhẹ nhàng, dự đoán chỉ để tham khảo.'),
+              FilledButton.tonalIcon(
+                  onPressed: () => Navigator.push<void>(
+                      context,
+                      MaterialPageRoute(
+                          builder: (_) => const PeriodGuidePage())),
+                  icon: const Icon(Icons.menu_book_outlined),
+                  label: const Text('Cẩm nang kỳ kinh')),
+              const SizedBox(height: 12),
               SoftCard(
                   child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -69,14 +78,18 @@ class CyclePage extends StatelessWidget {
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Icon(Icons.favorite, color: Color(0xFFB85F7D), size: 18),
+                            const Icon(Icons.favorite,
+                                color: Color(0xFFB85F7D), size: 18),
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
                                 days == 0
                                     ? 'Hôm nay dự kiến đến kỳ. Hãy chuẩn bị sẵn trà gừng ấm, nước ấm, túi chườm và luôn dịu dàng chia sẻ việc nhà với nàng.'
                                     : 'Sắp tới kỳ chu kỳ của nàng (còn $days ngày). Hãy quan tâm nàng hơn, chuẩn bị sẵn đồ ngọt nàng thích và nhắc nàng nghỉ ngơi sớm.',
-                                style: TextStyle(height: 1.4, color: Colors.brown.shade700, fontSize: 13),
+                                style: TextStyle(
+                                    height: 1.4,
+                                    color: Colors.brown.shade700,
+                                    fontSize: 13),
                               ),
                             ),
                           ],
@@ -236,101 +249,8 @@ class CyclePage extends StatelessWidget {
     length.dispose();
   }
 
-  Future<void> _editLog(BuildContext context, [CycleLog? old]) async {
-    DateTime start = old?.start ?? store.cycleStart ?? DateTime.now();
-    DateTime? end = old?.end;
-    final symptoms = TextEditingController(text: old?.symptoms ?? '');
-    final mood = TextEditingController(text: old?.mood ?? '');
-    var pain = old?.pain ?? 0;
-    final saved = await showModalBottomSheet<bool>(
-        context: context,
-        isScrollControlled: true,
-        showDragHandle: true,
-        builder: (context) => StatefulBuilder(
-            builder: (context, setSheet) => Padding(
-                  padding: EdgeInsets.fromLTRB(
-                      22, 4, 22, MediaQuery.of(context).viewInsets.bottom + 24),
-                  child: SingleChildScrollView(
-                      child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                        Text(
-                            old == null
-                                ? 'Ghi nhận chu kỳ'
-                                : 'Sửa ghi chú chu kỳ',
-                            style: const TextStyle(
-                                fontWeight: FontWeight.w800, fontSize: 21)),
-                        const SizedBox(height: 12),
-                        OutlinedButton.icon(
-                            onPressed: () async {
-                              final d = await showDatePicker(
-                                  context: context,
-                                  initialDate: start,
-                                  firstDate: DateTime(2010),
-                                  lastDate: DateTime.now());
-                              if (d != null) setSheet(() => start = d);
-                            },
-                            icon: const Icon(Icons.play_arrow),
-                            label: Text('Ngày bắt đầu: ${_date(start)}')),
-                        OutlinedButton.icon(
-                            onPressed: () async {
-                              final d = await showDatePicker(
-                                  context: context,
-                                  initialDate: end ?? start,
-                                  firstDate: start,
-                                  lastDate: DateTime.now());
-                              if (d != null) setSheet(() => end = d);
-                            },
-                            icon: const Icon(Icons.stop),
-                            label: Text(end == null
-                                ? 'Thêm ngày kết thúc (nếu biết)'
-                                : 'Ngày kết thúc: ${_date(end!)}')),
-                        TextField(
-                            controller: symptoms,
-                            textCapitalization: TextCapitalization.sentences,
-                            decoration: const InputDecoration(
-                                labelText:
-                                    'Triệu chứng / vật dụng cần chuẩn bị')),
-                        const SizedBox(height: 10),
-                        TextField(
-                            controller: mood,
-                            decoration:
-                                const InputDecoration(labelText: 'Tâm trạng')),
-                        const SizedBox(height: 8),
-                        Text('Mức đau bụng: $pain/5'),
-                        Slider(
-                            value: pain.toDouble(),
-                            min: 0,
-                            max: 5,
-                            divisions: 5,
-                            label: '$pain',
-                            onChanged: (v) => setSheet(() => pain = v.round())),
-                        const SizedBox(height: 8),
-                        SizedBox(
-                            width: double.infinity,
-                            child: FilledButton(
-                                onPressed: () => Navigator.pop(context, true),
-                                child: const Text('Lưu ghi chú'))),
-                      ])),
-                )));
-    if (saved == true) {
-      final log = CycleLog(
-          id: old?.id ?? DateTime.now().microsecondsSinceEpoch.toString(),
-          start: start,
-          end: end,
-          symptoms: symptoms.text.trim(),
-          mood: mood.text.trim(),
-          pain: pain);
-      await store.saveCycleLog(log);
-      if (store.cycleStart == null || start.isAfter(store.cycleStart!)) {
-        await store.saveCycle(start, store.cycleLength);
-      }
-      await NotificationService.instance.reschedule(store);
-    }
-    symptoms.dispose();
-    mood.dispose();
-  }
+  Future<void> _editLog(BuildContext context, [CycleLog? old]) =>
+      openCycleEditor(context, store, old: old);
 
   Future<void> _deleteLog(BuildContext context, CycleLog log) async {
     final yes = await showDialog<bool>(
@@ -362,3 +282,113 @@ class _InfoRow extends StatelessWidget {
         Text(value, style: const TextStyle(fontWeight: FontWeight.w700))
       ]);
 }
+
+Future<void> openCycleEditor(BuildContext context, LocalStore store,
+    {CycleLog? old, DateTime? initialDate}) async {
+  DateTime start =
+      old?.start ?? initialDate ?? store.cycleStart ?? DateTime.now();
+  DateTime? end = old?.end;
+  var symptoms = old?.symptoms ?? '';
+  var mood = old?.mood ?? '';
+  var pain = old?.pain ?? 0;
+  final saved = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (context) => StatefulBuilder(
+          builder: (context, setSheet) => Padding(
+                padding: EdgeInsets.fromLTRB(
+                    22, 4, 22, MediaQuery.of(context).viewInsets.bottom + 24),
+                child: SingleChildScrollView(
+                    child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                      Text(
+                          old == null
+                              ? 'Ghi nhận chu kỳ'
+                              : 'Sửa ghi chú chu kỳ',
+                          style: const TextStyle(
+                              fontWeight: FontWeight.w800, fontSize: 21)),
+                      const SizedBox(height: 12),
+                      OutlinedButton.icon(
+                          onPressed: () async {
+                            final d = await showDatePicker(
+                                context: context,
+                                initialDate: start,
+                                firstDate: DateTime(2010),
+                                lastDate: DateTime.now());
+                            if (d != null && context.mounted) {
+                              setSheet(() {
+                                start = d;
+                                if (end?.isBefore(start) ?? false) end = null;
+                              });
+                            }
+                          },
+                          icon: const Icon(Icons.play_arrow),
+                          label:
+                              Text('Ngày bắt đầu: ${_cycleEditorDate(start)}')),
+                      OutlinedButton.icon(
+                          onPressed: () async {
+                            final d = await showDatePicker(
+                                context: context,
+                                initialDate: end ?? start,
+                                firstDate: start,
+                                lastDate: DateTime.now());
+                            if (d != null && context.mounted) {
+                              setSheet(() => end = d);
+                            }
+                          },
+                          icon: const Icon(Icons.stop),
+                          label: Text(end == null
+                              ? 'Thêm ngày kết thúc (nếu biết)'
+                              : 'Ngày kết thúc: ${_cycleEditorDate(end!)}')),
+                      TextFormField(
+                          initialValue: symptoms,
+                          onChanged: (value) => symptoms = value,
+                          textCapitalization: TextCapitalization.sentences,
+                          decoration: const InputDecoration(
+                              labelText:
+                                  'Triệu chứng / vật dụng cần chuẩn bị')),
+                      const SizedBox(height: 10),
+                      TextFormField(
+                          initialValue: mood,
+                          onChanged: (value) => mood = value,
+                          decoration:
+                              const InputDecoration(labelText: 'Tâm trạng')),
+                      const SizedBox(height: 8),
+                      Text('Mức đau bụng: $pain/5'),
+                      Slider(
+                          value: pain.toDouble(),
+                          min: 0,
+                          max: 5,
+                          divisions: 5,
+                          label: '$pain',
+                          onChanged: (v) => setSheet(() => pain = v.round())),
+                      const SizedBox(height: 8),
+                      SizedBox(
+                          width: double.infinity,
+                          child: FilledButton(
+                              onPressed: () => Navigator.pop(context, true),
+                              child: const Text('Lưu ghi chú'))),
+                    ])),
+              )));
+  if (saved == true) {
+    final log = CycleLog(
+        id: old?.id ?? DateTime.now().microsecondsSinceEpoch.toString(),
+        start: start,
+        end: end,
+        symptoms: symptoms.trim(),
+        mood: mood.trim(),
+        pain: pain);
+    await store.saveCycleLog(log);
+    final latest = store.cycles.first.start;
+    if (latest != store.cycleStart) {
+      await store.saveCycle(latest, store.cycleLength);
+    }
+    await NotificationService.instance.reschedule(store);
+  }
+}
+
+String _cycleEditorDate(DateTime date) =>
+    "${date.day}/${date.month}/${date.year}";

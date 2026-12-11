@@ -71,12 +71,13 @@ String alarmNextText(DateTime? next) {
 /// Trả về `true` nếu đồng hồ cho phép báo chính xác, `false` nếu chỉ dùng được
 /// chế độ gần đúng, `null` khi người dùng hủy.
 Future<bool?> openAlarmEditor(BuildContext context, LocalStore store,
-    {AlarmEntry? alarm}) async {
+    {AlarmEntry? alarm, DateTime? initialDate}) async {
   final exact = await showModalBottomSheet<bool>(
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
-    builder: (_) => AlarmEditorSheet(store: store, alarm: alarm),
+    builder: (_) =>
+        AlarmEditorSheet(store: store, alarm: alarm, initialDate: initialDate),
   );
   if (exact == false && context.mounted) {
     ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
@@ -259,9 +260,11 @@ class AlarmCard extends StatelessWidget {
 }
 
 class AlarmEditorSheet extends StatefulWidget {
-  const AlarmEditorSheet({super.key, required this.store, this.alarm});
+  const AlarmEditorSheet(
+      {super.key, required this.store, this.alarm, this.initialDate});
   final LocalStore store;
   final AlarmEntry? alarm;
+  final DateTime? initialDate;
   @override
   State<AlarmEditorSheet> createState() => _AlarmEditorSheetState();
 }
@@ -296,6 +299,7 @@ class _AlarmEditorSheetState extends State<AlarmEditorSheet> {
     final defaultTime =
         DateTime(now.year, now.month, now.day, _time.hour, _time.minute);
     _oneShotDate = DateTime.tryParse(alarm?.oneShotDate ?? '') ??
+        widget.initialDate ??
         DateTime(
             now.year, now.month, now.day + (defaultTime.isAfter(now) ? 0 : 1));
     _month = alarm?.month ?? now.month;

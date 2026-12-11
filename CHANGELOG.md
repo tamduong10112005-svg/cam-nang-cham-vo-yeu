@@ -4,6 +4,11 @@
 
 ## [Unreleased]
 
+## [1.0.18]
+- Thêm lịch cá nhân theo tháng, gom báo thức, lịch hẹn, đi chơi và chu kỳ. Thêm mục từ ngày đang chọn.
+- Cho gắn ngày cho chuyến đi mới và đã lưu.
+- Thêm cẩm nang kỳ kinh với cách tự chăm sóc, dấu hiệu cần đi khám và nguồn y tế.
+
 ## [1.0.17] — 2026-12-11
 - Đặt báo thức một lần theo ngày trên lịch và kiểm tra ngày giờ trước khi lưu.
 - Android dùng lịch báo thức hệ thống khi có quyền chính xác. Thêm nút thử thông báo, kiểm tra âm lượng và mở cài đặt thông báo.
@@ -54,7 +59,8 @@
 ## [1.0.8] trở về trước
 - Các bản xây dựng nền tảng: mã hóa AES-GCM danh sách dữ liệu, PIN PBKDF2 và khóa sinh trắc học, sao lưu/khôi phục, lịch chu kỳ tham khảo, danh sách điểm hẹn và sổ tay yêu thích, bản PWA cho iPhone.
 
-[Unreleased]: https://github.com/tamduong10112005-svg/cam-nang-cham-vo-yeu/compare/v1.0.17...HEAD
+[Unreleased]: https://github.com/tamduong10112005-svg/cam-nang-cham-vo-yeu/compare/v1.0.18...HEAD
+[1.0.18]: https://github.com/tamduong10112005-svg/cam-nang-cham-vo-yeu/releases/tag/v1.0.18
 [1.0.17]: https://github.com/tamduong10112005-svg/cam-nang-cham-vo-yeu/releases/tag/v1.0.17
 [1.0.15]: https://github.com/tamduong10112005-svg/cam-nang-cham-vo-yeu/releases/tag/v1.0.15
 [1.0.14]: https://github.com/tamduong10112005-svg/cam-nang-cham-vo-yeu/releases/tag/v1.0.14

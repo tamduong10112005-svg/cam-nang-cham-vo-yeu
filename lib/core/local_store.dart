@@ -407,17 +407,28 @@ class OutingStop {
 
 @immutable
 class OutingTrip {
-  const OutingTrip({required this.id, required this.name, this.sequence});
+  const OutingTrip(
+      {required this.id, required this.name, this.sequence, this.date});
   final String id, name;
   final int? sequence;
-  OutingTrip copyWith({String? name, int? sequence}) => OutingTrip(
-      id: id, name: name ?? this.name, sequence: sequence ?? this.sequence);
-  Map<String, Object?> toJson() =>
-      {'id': id, 'name': name, 'sequence': sequence};
+  final DateTime? date;
+  OutingTrip copyWith({String? name, int? sequence, DateTime? date}) =>
+      OutingTrip(
+          id: id,
+          name: name ?? this.name,
+          sequence: sequence ?? this.sequence,
+          date: date ?? this.date);
+  Map<String, Object?> toJson() => {
+        'id': id,
+        'name': name,
+        'sequence': sequence,
+        'date': date?.toIso8601String()
+      };
   factory OutingTrip.fromJson(Map<String, dynamic> json) => OutingTrip(
       id: json['id'] as String,
       name: json['name'] as String? ?? '',
-      sequence: (json['sequence'] as num?)?.toInt());
+      sequence: (json['sequence'] as num?)?.toInt(),
+      date: DateTime.tryParse(json['date'] as String? ?? ''));
 }
 
 /// Bóc tiền tố `enc1:` của dữ liệu mã hóa và trả về 3 phần base64

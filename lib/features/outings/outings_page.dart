@@ -103,6 +103,7 @@ class _OutingsPageState extends State<OutingsPage> {
   Widget _tripCard(OutingTrip trip, int index, int count) {
     final stops = widget.store.orderedOutingStops(trip.id);
     final total = stops.fold<int>(0, (sum, stop) => sum + stop.cost);
+    final date = trip.date;
     return Padding(
         padding: const EdgeInsets.only(bottom: 12),
         child: SoftCard(
@@ -116,8 +117,15 @@ class _OutingsPageState extends State<OutingsPage> {
                     child: Icon(Icons.map_outlined, color: Color(0xFFB85F7D))),
                 title: Text('${index + 1}. ${trip.name}',
                     style: const TextStyle(fontWeight: FontWeight.w800)),
-                subtitle: Text('${stops.length} điểm · ${_formatMoney(total)}',
-                    maxLines: 1, overflow: TextOverflow.ellipsis),
+                subtitle: Text(
+                    [
+                      if (date != null)
+                        '${date.day}/${date.month}/${date.year}',
+                      '${stops.length} điểm',
+                      _formatMoney(total),
+                    ].join(' · '),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis),
                 trailing: PopupMenuButton<String>(
                     onSelected: (value) {
                       if (value == 'rename') _rename(trip);
@@ -136,15 +144,11 @@ class _OutingsPageState extends State<OutingsPage> {
                           PopupMenuItem(
                               value: 'move', child: Text('Di chuyển thứ tự')),
                           PopupMenuItem(
-                              value: 'rename', child: Text('Đổi tên')),
+                              value: 'rename', child: Text('Đổi tên / ngày')),
                           PopupMenuItem(
                               value: 'delete', child: Text('Xóa mục')),
                         ]),
-                onTap: () => Navigator.push(
-                    context,
-                    MaterialPageRoute<void>(
-                        builder: (_) => _OutingDetailPage(
-                            store: widget.store, trip: trip))))));
+                onTap: () => openOutingDetails(context, widget.store, trip))));
   }
 
   Future<void> _moveTrip(OutingTrip trip, int currentIndex, int count) async {
@@ -188,44 +192,89 @@ class _OutingsPageState extends State<OutingsPage> {
         .reorderOutingTrips(ordered.map((item) => item.id).toList());
   }
 
-  Future<String?> _nameDialog({String name = ''}) async {
-    final controller = TextEditingController(text: name);
-    final result = await showDialog<String>(
-        context: context,
-        builder: (context) => AlertDialog(
-              title: Text(name.isEmpty ? 'Đặt tên mục đi chơi' : 'Đổi tên mục'),
-              content: TextField(
-                  controller: controller,
-                  autofocus: true,
-                  textCapitalization: TextCapitalization.sentences,
-                  decoration: const InputDecoration(
-                      labelText: 'Tên kế hoạch',
-                      hintText: 'Ví dụ: Kỷ niệm ngày cưới')),
-              actions: [
-                TextButton(
-                    onPressed: () => Navigator.pop(context),
-                    child: const Text('Hủy')),
-                FilledButton(
-                    onPressed: () =>
-                        Navigator.pop(context, controller.text.trim()),
-                    child: const Text('Lưu')),
-              ],
-            ));
-    controller.dispose();
-    return result?.trim();
-  }
+  Future<void> _create() => openOutingEditor(context, widget.store);
 
-  Future<void> _create() async {
-    final name = await _nameDialog();
-    if (name == null || name.isEmpty) return;
-    await widget.store.saveOutingTrip(OutingTrip(
-        id: DateTime.now().microsecondsSinceEpoch.toString(), name: name));
-  }
+  Future<void> _rename(OutingTrip trip) =>
+      openOutingEditor(context, widget.store, trip: trip);
+}
 
-  Future<void> _rename(OutingTrip trip) async {
-    final name = await _nameDialog(name: trip.name);
-    if (name == null || name.isEmpty) return;
-    await widget.store.saveOutingTrip(OutingTrip(id: trip.id, name: name));
+Future<void> openOutingDetails(
+        BuildContext context, LocalStore store, OutingTrip trip) =>
+    Navigator.push<void>(
+        context,
+        MaterialPageRoute(
+            builder: (_) => _OutingDetailPage(store: store, trip: trip)));
+
+Future<void> openOutingEditor(BuildContext context, LocalStore store,
+    {OutingTrip? trip, DateTime? initialDate}) async {
+  var name = trip?.name ?? '';
+  var date = trip?.date ?? initialDate;
+  final formKey = GlobalKey<FormState>();
+  final saved = await showDialog<bool>(
+    context: context,
+    builder: (context) => StatefulBuilder(builder: (context, setDialog) {
+      final selected = date;
+      return AlertDialog(
+        title: Text(trip == null ? 'Thêm chuyến đi' : 'Sửa chuyến đi'),
+        content: SingleChildScrollView(
+            child: Form(
+          key: formKey,
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            TextFormField(
+              initialValue: name,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: const InputDecoration(labelText: 'Tên kế hoạch'),
+              onChanged: (value) => name = value,
+              validator: (value) => (value ?? '').trim().isEmpty
+                  ? 'Hãy nhập tên chuyến đi'
+                  : null,
+            ),
+            const SizedBox(height: 10),
+            OutlinedButton.icon(
+              icon: const Icon(Icons.calendar_month),
+              label: Text(selected == null
+                  ? 'Chọn ngày'
+                  : MaterialLocalizations.of(context)
+                      .formatCompactDate(selected)),
+              onPressed: () async {
+                final picked = await showDatePicker(
+                    context: context,
+                    initialDate: date ?? DateTime.now(),
+                    firstDate: DateTime(2000),
+                    lastDate: DateTime(2100, 12, 31));
+                if (picked != null && context.mounted) {
+                  setDialog(() => date = picked);
+                }
+              },
+            ),
+            if (selected != null)
+              TextButton(
+                  onPressed: () => setDialog(() => date = null),
+                  child: const Text('Bỏ ngày')),
+          ]),
+        )),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Hủy')),
+          FilledButton(
+              onPressed: () {
+                if (formKey.currentState!.validate()) {
+                  Navigator.pop(context, true);
+                }
+              },
+              child: const Text('Lưu')),
+        ],
+      );
+    }),
+  );
+  if (saved == true) {
+    await store.saveOutingTrip(OutingTrip(
+      id: trip?.id ?? DateTime.now().microsecondsSinceEpoch.toString(),
+      name: name.trim(),
+      date: date,
+      sequence: trip?.sequence,
+    ));
   }
 }
 

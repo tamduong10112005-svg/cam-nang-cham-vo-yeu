@@ -69,7 +69,12 @@ class HomePage extends StatelessWidget {
                       backgroundColor: Color(0xFFF5DCE5),
                       child: Icon(Icons.favorite, color: Color(0xFFB85F7D)))
                 ]),
-                const SizedBox(height: 22),
+                const SizedBox(height: 12),
+                FilledButton.icon(
+                    onPressed: () => onOpen('calendar'),
+                    icon: const Icon(Icons.calendar_month_outlined),
+                    label: const Text('Lịch cá nhân')),
+                const SizedBox(height: 16),
                 Container(
                     padding: const EdgeInsets.all(22),
                     decoration: BoxDecoration(

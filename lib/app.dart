@@ -8,6 +8,7 @@ import 'core/local_store.dart';
 import 'core/security.dart';
 import 'core/stored_image.dart';
 import 'features/cycle/cycle_page.dart';
+import 'features/calendar/personal_calendar_page.dart';
 import 'features/home/home_page.dart';
 import 'features/notebook/notebook_page.dart';
 import 'features/outings/outings_page.dart';
@@ -194,6 +195,11 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   }
 
   void _open(String destination) {
+    if (destination == 'calendar') {
+      Navigator.of(context).push(MaterialPageRoute<void>(
+          builder: (_) => PersonalCalendarPage(store: widget.store)));
+      return;
+    }
     if (destination == 'season') {
       Navigator.of(context).push(MaterialPageRoute(
           builder: (_) => SeasonTipsPage(store: widget.store)));

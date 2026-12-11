@@ -142,17 +142,8 @@ class NotificationService {
         );
       }
     }
-    for (final entry in store.planner.where((e) {
-      final group = switch (e.kind) {
-        'Kỷ niệm' => 'anniversary',
-        'Sức khỏe' => 'health',
-        _ => 'task',
-      };
-      return e.notification &&
-          e.date != null &&
-          !e.done &&
-          store.notificationEnabled(group);
-    })) {
+    for (final entry
+        in store.planner.where((entry) => _shouldRemind(store, entry))) {
       final isAnnual = entry.repeat == 'yearly';
       final isMonthly = entry.repeat == 'monthly';
       final isDaily = entry.repeat == 'daily';
@@ -280,17 +271,8 @@ class NotificationService {
       }
     }
 
-    for (final entry in store.planner.where((item) {
-      final group = switch (item.kind) {
-        'Kỷ niệm' => 'anniversary',
-        'Sức khỏe' => 'health',
-        _ => 'task',
-      };
-      return item.notification &&
-          item.date != null &&
-          !item.done &&
-          store.notificationEnabled(group);
-    })) {
+    for (final entry
+        in store.planner.where((entry) => _shouldRemind(store, entry))) {
       final isAnnual = entry.repeat == 'yearly';
       final hour = entry.reminderHour ?? store.reminderHour;
       final minute = entry.reminderMinute ?? store.reminderMinute;
@@ -331,6 +313,16 @@ class NotificationService {
             () => _rescheduleWeb(store));
       }
     }
+  }
+
+  bool _shouldRemind(LocalStore store, PlannerEntry entry) {
+    if (!entry.notification || entry.date == null || entry.done) return false;
+    return switch (entry.kind) {
+      'Lịch hẹn' => true,
+      'Kỷ niệm' => store.notificationEnabled('anniversary'),
+      'Sức khỏe' => store.notificationEnabled('health'),
+      _ => store.notificationEnabled('task'),
+    };
   }
 
   void _scheduleWeb(int id, String title, String body, DateTime when,

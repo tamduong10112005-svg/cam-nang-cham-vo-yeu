@@ -36,9 +36,7 @@ class _RemindersPageState extends State<RemindersPage> {
                   e.kind == _kind &&
                   (!_hideDone || !e.done) &&
                   (query.isEmpty ||
-                      '${e.title} ${e.details}'
-                          .toLowerCase()
-                          .contains(query)))
+                      '${e.title} ${e.details}'.toLowerCase().contains(query)))
               .toList()
             ..sort((a, b) =>
                 (a.date ?? DateTime(2200)).compareTo(b.date ?? DateTime(2200)));
@@ -150,9 +148,8 @@ class _RemindersPageState extends State<RemindersPage> {
         ]),
       );
 
-  int get entriesDone => widget.store.planner
-      .where((e) => e.kind == _kind && e.done)
-      .length;
+  int get entriesDone =>
+      widget.store.planner.where((e) => e.kind == _kind && e.done).length;
 
   Widget _webReminderNotice() => const Padding(
         padding: EdgeInsets.fromLTRB(20, 10, 20, 0),
@@ -284,168 +281,176 @@ class _RemindersPageState extends State<RemindersPage> {
         ])),
       );
 
-  Future<void> _edit([PlannerEntry? entry]) async {
-    final title = TextEditingController(text: entry?.title ?? '');
-    final details = TextEditingController(text: entry?.details ?? '');
-    DateTime? date = entry?.date;
-    var priority = entry?.priority ?? 1;
-    var notification = entry?.notification ?? true;
-    var showContent = entry?.showContent ?? true;
-    var repeat = entry?.repeat ?? (_kind == 'Kỷ niệm' ? 'yearly' : 'none');
-    var done = entry?.done ?? false;
-    var reminderTime = TimeOfDay(
-        hour: entry?.reminderHour ?? widget.store.reminderHour,
-        minute: entry?.reminderMinute ?? widget.store.reminderMinute);
-    final saved = await showModalBottomSheet<bool>(
-        context: context,
-        isScrollControlled: true,
-        showDragHandle: true,
-        builder: (context) => StatefulBuilder(
-            builder: (context, setSheet) => Padding(
-                  padding: EdgeInsets.fromLTRB(
-                      22, 6, 22, MediaQuery.of(context).viewInsets.bottom + 24),
-                  child: SingleChildScrollView(
-                      child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                        Text(entry == null ? 'Thêm $_kind' : 'Chỉnh sửa lịch',
-                            style: const TextStyle(
-                                fontSize: 21, fontWeight: FontWeight.w800)),
-                        const SizedBox(height: 14),
-                        TextField(
-                            controller: title,
-                            textCapitalization: TextCapitalization.sentences,
-                            decoration: const InputDecoration(
-                                labelText: 'Tên sự kiện / công việc')),
-                        const SizedBox(height: 10),
-                        TextField(
-                            controller: details,
-                            maxLines: 3,
-                            decoration: const InputDecoration(
-                                labelText:
-                                    'Ghi chú, kế hoạch hoặc thông tin cần chuẩn bị')),
-                        const SizedBox(height: 10),
-                        OutlinedButton.icon(
-                            onPressed: () async {
-                              final picked = await showDatePicker(
-                                  context: context,
-                                  initialDate: date ?? DateTime.now(),
-                                  firstDate: DateTime(2000),
-                                  lastDate: DateTime(2100));
-                              if (picked != null) setSheet(() => date = picked);
-                            },
-                            icon: const Icon(Icons.calendar_month),
-                            label: Text(date == null
-                                ? 'Chọn ngày'
-                                : 'Ngày ${_date(date!)}')),
-                        DropdownButtonFormField<String>(
-                            initialValue: repeat,
-                            decoration: const InputDecoration(
-                                labelText: 'Lặp lại lịch nhắc'),
-                            items: const [
-                              DropdownMenuItem(
-                                  value: 'none', child: Text('Không lặp')),
-                              DropdownMenuItem(
-                                  value: 'daily', child: Text('Hằng ngày')),
-                              DropdownMenuItem(
-                                  value: 'weekly', child: Text('Hằng tuần')),
-                              DropdownMenuItem(
-                                  value: 'monthly', child: Text('Hằng tháng')),
-                              DropdownMenuItem(
-                                  value: 'yearly', child: Text('Hằng năm')),
-                            ],
-                            onChanged: (v) {
-                              if (v != null) setSheet(() => repeat = v);
-                            }),
-                        if (_kind == 'Việc chăm sóc')
-                          DropdownButtonFormField<int>(
-                              initialValue: priority,
-                              decoration:
-                                  const InputDecoration(labelText: 'Ưu tiên'),
-                              items: const [
-                                DropdownMenuItem(value: 0, child: Text('Thấp')),
-                                DropdownMenuItem(
-                                    value: 1, child: Text('Bình thường')),
-                                DropdownMenuItem(value: 2, child: Text('Cao'))
-                              ],
-                              onChanged: (v) {
-                                if (v != null) setSheet(() => priority = v);
-                              }),
-                        SwitchListTile(
-                            contentPadding: EdgeInsets.zero,
-                            title: const Text('Bật nhắc theo lịch'),
-                            subtitle:
-                                const Text('Lên thông báo đúng giờ đã chọn'),
-                            value: notification,
-                            onChanged: (v) => setSheet(() => notification = v)),
-                        if (notification)
-                          SwitchListTile(
-                              contentPadding: EdgeInsets.zero,
-                              title: const Text('Hiện nội dung thông báo'),
-                              subtitle: const Text(
-                                  'Tắt để màn hình khóa chỉ ghi "Có lịch nhắc riêng tư"'),
-                              value: showContent,
-                              onChanged: (v) =>
-                                  setSheet(() => showContent = v)),
-                        if (notification)
-                          ListTile(
-                              contentPadding: EdgeInsets.zero,
-                              leading: const Icon(Icons.schedule),
-                              title: const Text('Giờ và phút nhắc'),
-                              subtitle: Text(reminderTime.format(context)),
-                              trailing: const Icon(Icons.edit_outlined),
-                              onTap: () async {
-                                final picked = await showTimePicker(
-                                    context: context,
-                                    initialTime: reminderTime);
-                                if (picked != null) {
-                                  setSheet(() => reminderTime = picked);
-                                }
-                              }),
-                        if (_kind == 'Việc chăm sóc')
-                          CheckboxListTile(
-                              contentPadding: EdgeInsets.zero,
-                              title: const Text('Đã hoàn thành'),
-                              value: done,
-                              onChanged: (v) =>
-                                  setSheet(() => done = v ?? false)),
-                        const SizedBox(height: 12),
-                        SizedBox(
-                            width: double.infinity,
-                            child: FilledButton(
-                                onPressed: () => Navigator.pop(context, true),
-                                child: const Text('Lưu'))),
-                      ])),
-                )));
-    if (saved == true && title.text.trim().isNotEmpty) {
-      final item = PlannerEntry(
-          id: entry?.id ?? DateTime.now().microsecondsSinceEpoch.toString(),
-          kind: _kind,
-          title: title.text.trim(),
-          details: details.text.trim(),
-          date: date,
-          priority: priority,
-          done: done,
-          notification: notification,
-          showContent: showContent,
-          repeat: repeat,
-          reminderHour: reminderTime.hour,
-          reminderMinute: reminderTime.minute);
-      await widget.store.savePlanner(item);
-      if (notification &&
-          !await NotificationService.instance.requestPermission() &&
-          mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-            content: Text(
-                'Đã lưu lịch; hãy cấp quyền thông báo để nhận lời nhắc.')));
-      }
-      await NotificationService.instance.reschedule(widget.store);
-    }
-    title.dispose();
-    details.dispose();
-  }
+  Future<void> _edit([PlannerEntry? entry]) =>
+      openPlannerEditor(context, widget.store, kind: _kind, entry: entry);
 
   static String _date(DateTime d) =>
       '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
 }
+
+Future<void> openPlannerEditor(BuildContext context, LocalStore store,
+    {required String kind, PlannerEntry? entry, DateTime? initialDate}) async {
+  var title = entry?.title ?? '';
+  var details = entry?.details ?? '';
+  DateTime? date = entry?.date ?? initialDate;
+  var priority = entry?.priority ?? 1;
+  var notification = entry?.notification ?? kind != 'Lịch hẹn';
+  var showContent = entry?.showContent ?? kind != 'Lịch hẹn';
+  var repeat = entry?.repeat ?? (kind == 'Kỷ niệm' ? 'yearly' : 'none');
+  var done = entry?.done ?? false;
+  var reminderTime = TimeOfDay(
+      hour: entry?.reminderHour ?? store.reminderHour,
+      minute: entry?.reminderMinute ?? store.reminderMinute);
+  final saved = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (context) => StatefulBuilder(
+          builder: (context, setSheet) => Padding(
+                padding: EdgeInsets.fromLTRB(
+                    22, 6, 22, MediaQuery.of(context).viewInsets.bottom + 24),
+                child: SingleChildScrollView(
+                    child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                      Text(entry == null ? 'Thêm $kind' : 'Chỉnh sửa lịch',
+                          style: const TextStyle(
+                              fontSize: 21, fontWeight: FontWeight.w800)),
+                      const SizedBox(height: 14),
+                      TextFormField(
+                          initialValue: title,
+                          onChanged: (value) => title = value,
+                          textCapitalization: TextCapitalization.sentences,
+                          decoration: const InputDecoration(
+                              labelText: 'Tên sự kiện / công việc')),
+                      const SizedBox(height: 10),
+                      TextFormField(
+                          initialValue: details,
+                          onChanged: (value) => details = value,
+                          maxLines: 3,
+                          decoration: const InputDecoration(
+                              labelText:
+                                  'Ghi chú, kế hoạch hoặc thông tin cần chuẩn bị')),
+                      const SizedBox(height: 10),
+                      OutlinedButton.icon(
+                          onPressed: () async {
+                            final picked = await showDatePicker(
+                                context: context,
+                                initialDate: date ?? DateTime.now(),
+                                firstDate: DateTime(2000),
+                                lastDate: DateTime(2100));
+                            if (picked != null) setSheet(() => date = picked);
+                          },
+                          icon: const Icon(Icons.calendar_month),
+                          label: Text(date == null
+                              ? 'Chọn ngày'
+                              : 'Ngày ${plannerDateText(date!)}')),
+                      DropdownButtonFormField<String>(
+                          initialValue: repeat,
+                          decoration: const InputDecoration(
+                              labelText: 'Lặp lại lịch nhắc'),
+                          items: const [
+                            DropdownMenuItem(
+                                value: 'none', child: Text('Không lặp')),
+                            DropdownMenuItem(
+                                value: 'daily', child: Text('Hằng ngày')),
+                            DropdownMenuItem(
+                                value: 'weekly', child: Text('Hằng tuần')),
+                            DropdownMenuItem(
+                                value: 'monthly', child: Text('Hằng tháng')),
+                            DropdownMenuItem(
+                                value: 'yearly', child: Text('Hằng năm')),
+                          ],
+                          onChanged: (v) {
+                            if (v != null) setSheet(() => repeat = v);
+                          }),
+                      if (kind == 'Việc chăm sóc')
+                        DropdownButtonFormField<int>(
+                            initialValue: priority,
+                            decoration:
+                                const InputDecoration(labelText: 'Ưu tiên'),
+                            items: const [
+                              DropdownMenuItem(value: 0, child: Text('Thấp')),
+                              DropdownMenuItem(
+                                  value: 1, child: Text('Bình thường')),
+                              DropdownMenuItem(value: 2, child: Text('Cao'))
+                            ],
+                            onChanged: (v) {
+                              if (v != null) setSheet(() => priority = v);
+                            }),
+                      SwitchListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: const Text('Bật nhắc theo lịch'),
+                          subtitle:
+                              const Text('Lên thông báo đúng giờ đã chọn'),
+                          value: notification,
+                          onChanged: (v) => setSheet(() => notification = v)),
+                      if (notification)
+                        SwitchListTile(
+                            contentPadding: EdgeInsets.zero,
+                            title: const Text('Hiện nội dung thông báo'),
+                            subtitle: const Text(
+                                'Tắt để màn hình khóa chỉ ghi "Có lịch nhắc riêng tư"'),
+                            value: showContent,
+                            onChanged: (v) => setSheet(() => showContent = v)),
+                      if (notification || kind == 'Lịch hẹn')
+                        ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            leading: const Icon(Icons.schedule),
+                            title: Text(kind == 'Lịch hẹn'
+                                ? 'Giờ hẹn'
+                                : 'Giờ và phút nhắc'),
+                            subtitle: Text(reminderTime.format(context)),
+                            trailing: const Icon(Icons.edit_outlined),
+                            onTap: () async {
+                              final picked = await showTimePicker(
+                                  context: context, initialTime: reminderTime);
+                              if (picked != null) {
+                                setSheet(() => reminderTime = picked);
+                              }
+                            }),
+                      if (kind == 'Việc chăm sóc')
+                        CheckboxListTile(
+                            contentPadding: EdgeInsets.zero,
+                            title: const Text('Đã hoàn thành'),
+                            value: done,
+                            onChanged: (v) =>
+                                setSheet(() => done = v ?? false)),
+                      const SizedBox(height: 12),
+                      SizedBox(
+                          width: double.infinity,
+                          child: FilledButton(
+                              onPressed: () => Navigator.pop(context, true),
+                              child: const Text('Lưu'))),
+                    ])),
+              )));
+  if (saved == true && title.trim().isNotEmpty) {
+    final item = PlannerEntry(
+        id: entry?.id ?? DateTime.now().microsecondsSinceEpoch.toString(),
+        kind: kind,
+        title: title.trim(),
+        details: details.trim(),
+        date: date,
+        priority: priority,
+        done: done,
+        notification: notification,
+        showContent: showContent,
+        repeat: repeat,
+        reminderHour: reminderTime.hour,
+        reminderMinute: reminderTime.minute);
+    await store.savePlanner(item);
+    if (notification &&
+        !await NotificationService.instance.requestPermission() &&
+        context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content:
+              Text('Đã lưu lịch; hãy cấp quyền thông báo để nhận lời nhắc.')));
+    }
+    if (notification || entry?.notification == true) {
+      await NotificationService.instance.reschedule(store);
+    }
+  }
+}
+
+String plannerDateText(DateTime d) => "${d.day}/${d.month}/${d.year}";
