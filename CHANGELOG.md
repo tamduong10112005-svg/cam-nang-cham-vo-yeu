@@ -4,6 +4,9 @@
 
 ## [Unreleased]
 
+## [1.0.21]
+- Sửa lỗi bản ghi âm AAC bị làm mờ trong trình chọn tệp cho chuông báo thức. App kiểm tra định dạng và dung lượng sau khi chọn.
+
 ## [1.0.20]
 - Hiển thị tiến độ tải APK theo phần trăm và dung lượng, cho hủy hoặc thử lại. Kiểm tra cập nhật mỗi lần mở hoặc quay lại app nếu đã bật tự kiểm tra.
 - Chuông và rung tự dừng sau một phút trên Android 8 trở lên. Nghe thử phát một lần. Thanh âm lượng dùng âm lượng báo thức của máy và có thể chọn tệp âm thanh cá nhân.

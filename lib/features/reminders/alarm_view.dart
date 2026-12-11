@@ -403,21 +403,9 @@ class _AlarmEditorSheetState extends State<AlarmEditorSheet>
     });
     try {
       await AlarmService.instance.stopPreview();
-      final picked = await FilePicker.pickFiles(
-        type: FileType.custom,
-        allowedExtensions: const [
-          'mp3',
-          'm4a',
-          'aac',
-          'wav',
-          'ogg',
-          'opus',
-          'flac',
-          'amr',
-          '3gp',
-          'webm'
-        ],
-      );
+      // Recorders can label the same extension with different MIME types.
+      // Validate the selected file during import instead of filtering it here.
+      final picked = await FilePicker.pickFiles(type: FileType.any);
       if (!mounted || picked.isEmpty) return;
       final file = picked.single;
       final path = file.path;
