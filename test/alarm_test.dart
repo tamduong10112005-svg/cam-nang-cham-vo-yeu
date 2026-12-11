@@ -118,7 +118,9 @@ void main() {
     messenger.setMockMethodCallHandler(channel, (call) async {
       calls.add(call);
       if (call.method == 'initialize' ||
-          call.method == 'canScheduleExactNotifications') return true;
+          call.method == 'canScheduleExactNotifications') {
+        return true;
+      }
       if (call.method == 'pendingNotificationRequests') return <dynamic>[];
       return null;
     });
