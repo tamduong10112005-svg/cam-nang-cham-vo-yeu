@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:cam_nang_cham_vo_yeu/core/couple_question.dart';
 import 'package:cam_nang_cham_vo_yeu/core/local_store.dart';
 
 void main() {
@@ -22,6 +23,41 @@ void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
     FlutterSecureStorage.setMockInitialValues({});
+  });
+
+  test('couple questions preserve long Unicode text in storage and backups',
+      () async {
+    final store = LocalStore();
+    await store.initialize();
+    final longAnswer =
+        List.filled(1800, '  💗 👩‍❤️‍👨 Ở đây cùng em.\n').join();
+    final question = CoupleQuestion(
+      id: 'question',
+      author: QuestionPartner.em,
+      prompt: '  Em hỏi 💭\nDòng thứ hai',
+      hisAnswer: longAnswer,
+      herAnswer: '❤️',
+    );
+    await store.saveCoupleQuestion(question);
+
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString('coupleQuestions.v1'), startsWith('enc1:'));
+    final reopened = LocalStore();
+    await reopened.initialize();
+    expect(reopened.coupleQuestions.single.toJson(), question.toJson());
+
+    final backup = await reopened.exportData();
+    await reopened.deleteCoupleQuestion(question.id);
+    expect(reopened.coupleQuestions, isEmpty);
+    await reopened.importData(backup);
+    expect(reopened.coupleQuestions.single.toJson(), question.toJson());
+
+    await reopened.importData(backup..remove('coupleQuestions'));
+    expect(reopened.coupleQuestions, isEmpty);
+    await reopened.saveCoupleQuestion(question);
+    await reopened.clearAll();
+    expect(reopened.coupleQuestions, isEmpty);
+    expect(prefs.getString('coupleQuestions.v1'), isNull);
   });
 
   test('encrypts personal data and restores it after initialization', () async {

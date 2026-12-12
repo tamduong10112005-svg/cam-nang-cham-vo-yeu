@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/local_store.dart';
 import '../../core/stored_image.dart';
 import '../../shared/widgets.dart';
+import 'couple_questions_page.dart';
 
 class NotebookPage extends StatefulWidget {
   const NotebookPage({super.key, required this.store});
@@ -72,10 +73,30 @@ class _NotebookPageState extends State<NotebookPage> {
               icon: const Icon(Icons.add),
               label: const Text('Ghi lại')),
           body: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const PageHeading(
-                eyebrow: 'Những điều nàng thích',
-                title: 'Sổ tay của nàng',
-                subtitle: 'Món ăn, nơi muốn đến, sở thích và kỷ niệm.'),
+            Row(
+              children: [
+                const Expanded(
+                  child: PageHeading(
+                    eyebrow: 'Những điều nàng thích',
+                    title: 'Sổ tay của nàng',
+                    subtitle: 'Món ăn, nơi muốn đến, sở thích và kỷ niệm.',
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.only(right: 20),
+                  child: OutlinedButton.icon(
+                    icon: const Icon(Icons.chat_bubble_outline),
+                    label: const Text('Hỏi nhau'),
+                    onPressed: () => Navigator.of(context).push<void>(
+                      MaterialPageRoute(
+                        builder: (_) =>
+                            CoupleQuestionsPage(store: widget.store),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
             Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
                 child: TextField(

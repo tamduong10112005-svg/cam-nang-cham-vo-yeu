@@ -4,6 +4,7 @@ import 'package:cryptography/cryptography.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'couple_question.dart';
 import 'stored_image.dart';
 
 @immutable
@@ -445,6 +446,7 @@ List<String> splitEncryptedPayload(String encoded) {
 
 class LocalStore extends ChangeNotifier {
   static const _notesKey = 'notes.v1',
+      _coupleQuestionsKey = 'coupleQuestions.v1',
       _plannerKey = 'planner.v1',
       _outingsKey = 'outings.v1',
       _outingTripsKey = 'outingTrips.v1',
@@ -467,12 +469,16 @@ class LocalStore extends ChangeNotifier {
   Map<String, dynamic> _private = {};
   final Set<String> _decodeFailures = {};
   List<NoteEntry> _notes = [];
+  List<CoupleQuestion> _coupleQuestions = [];
+  Future<void> _coupleQuestionWrites = Future.value();
   List<PlannerEntry> _planner = [];
   List<OutingStop> _outings = [];
   List<OutingTrip> _outingTrips = [];
   List<CycleLog> _cycles = [];
   List<AlarmEntry> _alarms = [];
   List<NoteEntry> get notes => List.unmodifiable(_notes);
+  List<CoupleQuestion> get coupleQuestions =>
+      List.unmodifiable(_coupleQuestions);
   List<PlannerEntry> get planner => List.unmodifiable(_planner);
   List<OutingStop> get outings => List.unmodifiable(_outings);
   List<OutingStop> orderedOutingStops(String tripId) =>
@@ -666,6 +672,9 @@ class LocalStore extends ChangeNotifier {
     await _prefs.remove(_nicknameKey);
     await _savePrivate();
     _notes = (await _decodeList(_notesKey, NoteEntry.fromJson)) ?? _notes;
+    _coupleQuestions =
+        (await _decodeList(_coupleQuestionsKey, CoupleQuestion.fromJson)) ??
+            _coupleQuestions;
     _planner =
         (await _decodeList(_plannerKey, PlannerEntry.fromJson)) ?? _planner;
     _outings =
@@ -767,6 +776,45 @@ class LocalStore extends ChangeNotifier {
     if (existing?.imagePath != null) await deleteImage(existing!.imagePath!);
     _notes.removeWhere((e) => e.id == id);
     await _saveList(_notesKey, _notes, (e) => e.toJson());
+  }
+
+  Future<void> saveCoupleQuestion(CoupleQuestion question) =>
+      _editCoupleQuestions((questions) {
+        final index = questions.indexWhere((item) => item.id == question.id);
+        if (index < 0) {
+          questions.insert(0, question);
+        } else {
+          questions[index] = question;
+        }
+      });
+
+  Future<void> deleteCoupleQuestion(String id) =>
+      _editCoupleQuestions((questions) {
+        questions.removeWhere((question) => question.id == id);
+      });
+
+  Future<void> _editCoupleQuestions(void Function(List<CoupleQuestion>) edit) {
+    final write = _coupleQuestionWrites.then((_) async {
+      if (_decodeFailures.contains(_coupleQuestionsKey)) {
+        throw StateError('Không đọc được các câu hỏi đã lưu.');
+      }
+      final updated = [..._coupleQuestions];
+      edit(updated);
+      await _writeCoupleQuestions(updated);
+      notifyListeners();
+    });
+    _coupleQuestionWrites = write.then<void>((_) {}, onError: (Object _) {});
+    return write;
+  }
+
+  Future<void> _writeCoupleQuestions(List<CoupleQuestion> questions) async {
+    final encoded = await _encrypt(
+        jsonEncode(questions.map((question) => question.toJson()).toList()));
+    if (!await _prefs.setString(_coupleQuestionsKey, encoded)) {
+      throw StateError('Chưa lưu được câu hỏi.');
+    }
+    _coupleQuestions = questions;
+    _decodeFailures.remove(_coupleQuestionsKey);
   }
 
   Future<String> saveImageBytes(List<int> bytes) => saveStoredImage(bytes);
@@ -1128,6 +1176,7 @@ class LocalStore extends ChangeNotifier {
       'format': 'love-care-backup-v1',
       'exportedAt': DateTime.now().toIso8601String(),
       'notes': exportedNotes,
+      'coupleQuestions': _coupleQuestions.map((e) => e.toJson()).toList(),
       'planner': _planner.map((e) => e.toJson()).toList(),
       'outings': exportedOutings,
       'outingTrips': _outingTrips.map((e) => e.toJson()).toList(),
@@ -1216,6 +1265,8 @@ class LocalStore extends ChangeNotifier {
     }
 
     final planner = readRaw('planner').map(PlannerEntry.fromJson).toList();
+    final questions =
+        readRaw('coupleQuestions').map(CoupleQuestion.fromJson).toList();
     var trips = readRaw('outingTrips').map(OutingTrip.fromJson).toList();
     final cycles = readRaw('cycles').map(CycleLog.fromJson).toList();
     final alarms = readRaw('alarms').map(AlarmEntry.fromJson).toList();
@@ -1383,6 +1434,8 @@ class LocalStore extends ChangeNotifier {
           settings['reminderMinute'] is num
               ? (settings['reminderMinute'] as num).toInt()
               : 0);
+      await _coupleQuestionWrites;
+      await _writeCoupleQuestions(questions);
     } catch (error) {
       _notes = oldNotes;
       _planner = oldPlanner;
@@ -1405,6 +1458,7 @@ class LocalStore extends ChangeNotifier {
   }
 
   Future<void> clearAll() async {
+    await _coupleQuestionWrites;
     final wallpaper = wallpaperPath;
     if (wallpaper != null) await deleteImage(wallpaper);
     for (final note in _notes) {
@@ -1414,6 +1468,7 @@ class LocalStore extends ChangeNotifier {
       if (stop.imagePath != null) await deleteImage(stop.imagePath!);
     }
     _notes = [];
+    _coupleQuestions = [];
     _planner = [];
     _outings = [];
     _outingTrips = [];

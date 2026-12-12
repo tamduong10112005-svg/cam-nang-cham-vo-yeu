@@ -4,6 +4,9 @@
 
 ## [Unreleased]
 
+## [1.0.22]
+- Thêm mục Hỏi nhau trong Sổ tay. Người đặt câu hỏi có câu trả lời hiện trước, kèm trạng thái chờ từng người. Hỗ trợ nội dung nhiều dòng, emoji và bản sao lưu.
+
 ## [1.0.21]
 - Sửa lỗi bản ghi âm AAC bị làm mờ trong trình chọn tệp cho chuông báo thức. App kiểm tra định dạng và dung lượng sau khi chọn.
 
