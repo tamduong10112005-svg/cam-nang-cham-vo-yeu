@@ -18,8 +18,7 @@ class ProfilePage extends StatelessWidget {
   const ProfilePage({super.key, required this.store});
   final LocalStore store;
 
-  /// Đọc versionName thật từ hệ điều hành một lần duy nhất.
-  /// Không hardcode để bản cài luôn hiển thị đúng phiên bản.
+  /// Phiên bản của bản cài hoặc bản web đang chạy.
   static final Future<String> _versionName = AppUpdateService.currentVersion;
   static bool _updateCheckInProgress = false;
   static const _fonts = <String, String>{
@@ -935,16 +934,28 @@ Bạn có thể xóa dữ liệu trong ứng dụng hoặc gỡ ứng dụng. T�
 
   Future<void> _export(BuildContext context) async {
     try {
-      final name =
-          'cam-nang-cham-vo-yeu-${DateTime.now().toIso8601String().substring(0, 10)}.json';
-      final bytes = utf8.encode(
-          const JsonEncoder.withIndent('  ').convert(await store.exportData()));
+      final backup = await store.exportData(appVersion: await _backupVersion());
+      final name = backupFileName(
+        DateTime.parse(backup['exportedAt']! as String),
+        backup['appVersion'] as String?,
+      );
+      final bytes =
+          utf8.encode(const JsonEncoder.withIndent('  ').convert(backup));
       await shareBackup(name, bytes);
     } catch (e) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(content: Text('Không tạo được bản sao lưu: $e')));
       }
+    }
+  }
+
+  Future<String?> _backupVersion() async {
+    try {
+      final version = (await _versionName).trim();
+      return version.isEmpty || version == '0.0.0' ? null : version;
+    } catch (_) {
+      return null;
     }
   }
 
@@ -977,7 +988,8 @@ Bạn có thể xóa dữ liệu trong ứng dụng hoặc gỡ ứng dụng. T�
               ));
       if (yes != true) return;
       final safetyPath = await writeSafetyBackup(
-          const JsonEncoder.withIndent('  ').convert(await store.exportData()));
+          const JsonEncoder.withIndent('  ').convert(
+              await store.exportData(appVersion: await _backupVersion())));
       await store.importData(data);
       await NotificationService.instance.reschedule(store);
       await AlarmService.instance.rescheduleAlarms(store);

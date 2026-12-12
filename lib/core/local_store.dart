@@ -1153,7 +1153,7 @@ class LocalStore extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<Map<String, Object?>> exportData() async {
+  Future<Map<String, Object?>> exportData({String? appVersion}) async {
     final exportedNotes = <Map<String, Object?>>[];
     for (final note in _notes) {
       final item = note.toJson()..remove('imagePath');
@@ -1175,6 +1175,7 @@ class LocalStore extends ChangeNotifier {
     return {
       'format': 'love-care-backup-v1',
       'exportedAt': DateTime.now().toIso8601String(),
+      if (appVersion != null) 'appVersion': appVersion,
       'notes': exportedNotes,
       'coupleQuestions': _coupleQuestions.map((e) => e.toJson()).toList(),
       'planner': _planner.map((e) => e.toJson()).toList(),

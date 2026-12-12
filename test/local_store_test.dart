@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:cam_nang_cham_vo_yeu/core/backup_share.dart';
 import 'package:cam_nang_cham_vo_yeu/core/couple_question.dart';
 import 'package:cam_nang_cham_vo_yeu/core/local_store.dart';
 
@@ -23,6 +24,14 @@ void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
     FlutterSecureStorage.setMockInitialValues({});
+  });
+
+  test('backup name identifies CNCV, local export time, and app version', () {
+    final exportedAt = DateTime(2026, 12, 12, 9, 4, 7);
+    expect(backupFileName(exportedAt, '1.0.22'),
+        'CNCV-sao-luu-2026-12-12_09-04-07-v1.0.22.json');
+    expect(backupFileName(exportedAt.toUtc(), null),
+        'CNCV-sao-luu-2026-12-12_09-04-07.json');
   });
 
   test('couple questions preserve long Unicode text in storage and backups',
@@ -104,7 +113,9 @@ void main() {
     await store.saveNotificationGroup('anniversary', true);
     await store.saveNotificationGroup('task', true);
     await store.saveReminderHour(9);
-    final backup = await store.exportData();
+    final backup = await store.exportData(appVersion: '1.0.22');
+    expect(backup['appVersion'], '1.0.22');
+    expect(DateTime.tryParse(backup['exportedAt'] as String), isNotNull);
 
     await store.clearAll();
     await store.initialize();

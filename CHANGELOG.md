@@ -5,6 +5,7 @@
 ## [Unreleased]
 
 ## [1.0.22]
+- Bản dựng 24 thêm tiền tố CNCV, ngày giờ sao lưu và phiên bản ứng dụng vào tên tệp sao lưu.
 - Thêm mục Hỏi nhau trong Sổ tay. Người đặt câu hỏi có câu trả lời hiện trước, kèm trạng thái chờ từng người. Hỗ trợ nội dung nhiều dòng, emoji và bản sao lưu.
 
 ## [1.0.21]

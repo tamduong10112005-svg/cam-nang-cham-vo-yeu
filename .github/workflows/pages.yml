@@ -40,7 +40,12 @@ jobs:
       - name: Run tests
         run: flutter test
       - name: Build iPhone and web app
-        run: flutter build web --release --base-href /cam-nang-cham-vo-yeu/app/ --dart-define=UPDATE_REPOSITORY=${{ github.repository }}
+        run: |
+          app_version="$(sed -n 's/^version: \([^+]*\)+.*/\1/p' pubspec.yaml)"
+          test -n "$app_version"
+          flutter build web --release --base-href /cam-nang-cham-vo-yeu/app/ \
+            --dart-define=UPDATE_REPOSITORY=${{ github.repository }} \
+            --dart-define=APP_VERSION="$app_version"
       - name: Assemble website
         run: |
           mkdir -p public/app

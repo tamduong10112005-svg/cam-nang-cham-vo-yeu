@@ -4,10 +4,10 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: Tag phát hành, phải khớp phiên bản trong pubspec.yaml (ví dụ v1.0.22)
+        description: Tag phát hành, khớp phiên bản hoặc phiên bản kèm mã bản dựng trong pubspec.yaml
         required: true
         type: string
-        default: 'v1.0.22'
+        default: 'v1.0.22+24'
   push:
     tags:
       - 'v*'
@@ -48,10 +48,11 @@ jobs:
           RELEASE_TAG: ${{ env.RELEASE_TAG }}
         shell: bash
         run: |
-          app_version="$(sed -n 's/^version: \([^+]*\)+.*/\1/p' pubspec.yaml)"
+          app_build="$(sed -n 's/^version: //p' pubspec.yaml)"
+          app_version="${app_build%%+*}"
           tag_version="${RELEASE_TAG#v}"
-          if [[ -z "$app_version" || "$app_version" != "$tag_version" ]]; then
-            echo "Tag $RELEASE_TAG must match pubspec version $app_version"
+          if [[ -z "$app_version" || ( "$tag_version" != "$app_version" && "$tag_version" != "$app_build" ) ]]; then
+            echo "Tag $RELEASE_TAG must match pubspec version $app_version or $app_build"
             exit 1
           fi
 
@@ -105,7 +106,7 @@ jobs:
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
             gh release upload "$RELEASE_TAG" app-release.apk --clobber
           else
-            gh release create "$RELEASE_TAG" app-release.apk \
+            gh release create "$RELEASE_TAG" app-release.apk --verify-tag --latest \
               --title "Cẩm nang chăm vợ yêu $RELEASE_TAG" \
               --generate-notes
           fi

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 
@@ -69,8 +70,12 @@ class AppUpdateService {
   static bool get isConfigured =>
       RegExp(r'^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$').hasMatch(_repository);
 
-  static Future<String> get currentVersion async =>
-      await _channel.invokeMethod<String>('getVersionName') ?? '0.0.0';
+  static Future<String> get currentVersion async {
+    if (kIsWeb) {
+      return const String.fromEnvironment('APP_VERSION', defaultValue: '0.0.0');
+    }
+    return await _channel.invokeMethod<String>('getVersionName') ?? '0.0.0';
+  }
 
   static Future<bool> ensureInstallPermission() async =>
       await _channel.invokeMethod<bool>('ensureInstallPermission') ?? false;
