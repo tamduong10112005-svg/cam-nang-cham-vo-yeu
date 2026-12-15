@@ -11,14 +11,24 @@ import 'notification_service.dart';
 
 const _alarmIdRange = 10000000;
 const _snoozeIdBase = NotificationService.alarmIdBase + _alarmIdRange;
-const _snoozeAction = 'alarm_snooze_10';
-const alarmRingDuration = Duration(minutes: 1);
+const _snoozePrefix = 'alarm_snooze_';
+const previewDuration = Duration(seconds: 7);
 const _legacyNoLoop = 'once_sound';
 
 /// Nút tắt dùng ActionBroadcastReceiver để hủy thông báo ngay trên Android.
 @pragma('vm:entry-point')
 Future<void> alarmActionBackground(NotificationResponse response) async {
-  if (response.actionId != _snoozeAction || response.id == null) return;
+  final action = response.actionId ?? '';
+  if (!action.startsWith(_snoozePrefix) || response.id == null) return;
+  final parts = action.substring(_snoozePrefix.length).split('_');
+  final minutes = int.tryParse(parts.first);
+  final seconds = parts.length == 1 ? 60 : int.tryParse(parts.last);
+  if (minutes == null ||
+      seconds == null ||
+      !alarmDelays.contains(minutes) ||
+      !alarmDurations.contains(seconds)) {
+    return;
+  }
   final plugin = FlutterLocalNotificationsPlugin();
 
   final android = plugin.resolvePlatformSpecificImplementation<
@@ -34,10 +44,11 @@ Future<void> alarmActionBackground(NotificationResponse response) async {
   await plugin.zonedSchedule(
     id: _snoozeIdBase + offset,
     title: 'Báo thức',
-    body: 'Ngủ thêm 10 phút — đã đến giờ dậy lại.',
-    scheduledDate: tz.TZDateTime.now(tz.UTC).add(const Duration(minutes: 10)),
+    body: 'Đã đến giờ reo lại.',
+    scheduledDate: tz.TZDateTime.now(tz.UTC).add(Duration(minutes: minutes)),
     notificationDetails: NotificationDetails(
-      android: _alarmAndroidDetails(soundKey, vibrate, canLoop: canLoop),
+      android: _alarmAndroidDetails(soundKey, vibrate,
+          canLoop: canLoop, seconds: seconds, minutes: minutes),
     ),
     androidScheduleMode: exact
         ? AndroidScheduleMode.alarmClock
@@ -90,7 +101,10 @@ String _alarmChannelName(String soundKey, bool vibrate) =>
     'Báo thức · ${alarmSoundLabel(soundKey)}${vibrate ? ' · Có rung' : ''}';
 
 AndroidNotificationDetails _alarmAndroidDetails(String soundKey, bool vibrate,
-        {bool test = false, bool canLoop = true}) =>
+        {bool test = false,
+        bool canLoop = true,
+        int seconds = 60,
+        int minutes = 10}) =>
     AndroidNotificationDetails(
       _alarmChannelId(soundKey, vibrate),
       _alarmChannelName(soundKey, vibrate),
@@ -105,13 +119,18 @@ AndroidNotificationDetails _alarmAndroidDetails(String soundKey, bool vibrate,
       sound: _notificationSound(soundKey),
       visibility: NotificationVisibility.public,
       autoCancel: false,
-      timeoutAfter: (test ? const Duration(seconds: 15) : alarmRingDuration)
-          .inMilliseconds,
+      fullScreenIntent: !test,
+      timeoutAfter: test
+          ? previewDuration.inMilliseconds
+          : seconds == 0
+              ? null
+              : seconds * 1000,
       // Android Notification.FLAG_INSISTENT: lặp chuông tới khi được tắt.
       additionalFlags: !test && canLoop ? Int32List.fromList([4]) : null,
       actions: [
         if (!test)
-          const AndroidNotificationAction(_snoozeAction, 'Ngủ thêm 10 phút'),
+          AndroidNotificationAction(
+              '$_snoozePrefix${minutes}_$seconds', 'Reo lại sau $minutes phút'),
         const AndroidNotificationAction('alarm_dismiss', 'Tắt báo thức'),
       ],
     );
@@ -133,6 +152,29 @@ class AlarmService {
   String? _previewKey;
   final List<Timer> _webTimers = [];
   Timer? _ringStopTimer;
+  final ringing = ValueNotifier<AlarmEntry?>(null);
+  final _delayed = <String, Timer>{};
+  Future<void> _ring(AlarmEntry alarm) async {
+    await _playSound(alarm.soundKey, alarm.volume,
+        loop: true, seconds: alarm.ringSeconds);
+    ringing.value = alarm;
+    if (_previewKey == null && alarm.ringSeconds > 0) {
+      _ringStopTimer = Timer(
+          Duration(seconds: alarm.ringSeconds), () => unawaited(stopPreview()));
+    }
+  }
+
+  void delayRing() {
+    final alarm = ringing.value;
+    if (alarm == null) return;
+    unawaited(stopPreview());
+    _delayed.remove(alarm.id)?.cancel();
+    _delayed[alarm.id] = Timer(Duration(minutes: alarm.delayMinutes), () {
+      _delayed.remove(alarm.id);
+      unawaited(_ring(alarm));
+    });
+  }
+
   int _playbackGeneration = 0;
 
   static bool get usesAndroidAlarmVolume =>
@@ -292,6 +334,19 @@ class AlarmService {
   Future<void> openAndroidNotificationSettings() =>
       _volumeChannel.invokeMethod<void>('openNotificationSettings');
 
+  Future<bool> allowFullScreen() async {
+    try {
+      await NotificationService.instance.initialize();
+      return await NotificationService.instance.plugin
+              .resolvePlatformSpecificImplementation<
+                  AndroidFlutterLocalNotificationsPlugin>()
+              ?.requestFullScreenIntentPermission() ??
+          false;
+    } on PlatformException {
+      return false;
+    }
+  }
+
   /// Kiểm tra và xin quyền báo thức chính xác trên Android.
   Future<bool> ensureExactPermission() async {
     if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return true;
@@ -381,10 +436,11 @@ class AlarmService {
 
   /// Phát thử một âm báo thức, tự dừng âm đang phát trước đó.
   Future<void> playPreview(String soundKey, int volumePercent) =>
-      _playSound(soundKey, volumePercent, loop: false);
+      _playSound(soundKey, volumePercent,
+          loop: false, seconds: previewDuration.inSeconds);
 
   Future<void> _playSound(String soundKey, int volumePercent,
-      {required bool loop}) async {
+      {required bool loop, required int seconds}) async {
     final player = _ensurePlayer();
     await stopPreview();
     final generation = _playbackGeneration;
@@ -407,13 +463,14 @@ class AlarmService {
         )));
       }
       if (generation != _playbackGeneration) return;
-      if (loop) {
-        _ringStopTimer =
-            Timer(alarmRingDuration, () => unawaited(stopPreview()));
-      }
+
       await player.play(path == null
           ? AssetSource('sounds/$key.wav')
           : DeviceFileSource(path));
+      if (generation == _playbackGeneration && seconds > 0) {
+        _ringStopTimer =
+            Timer(Duration(seconds: seconds), () => unawaited(stopPreview()));
+      }
     } catch (_) {
       if (generation != _playbackGeneration) return;
       _ringStopTimer?.cancel();
@@ -423,6 +480,7 @@ class AlarmService {
   }
 
   Future<void> stopPreview() async {
+    ringing.value = null;
     _playbackGeneration++;
     _ringStopTimer?.cancel();
     final player = _player;
@@ -462,8 +520,10 @@ class AlarmService {
   NotificationDetails _details(
           AlarmEntry alarm, String soundKey, bool canLoop) =>
       NotificationDetails(
-        android:
-            _alarmAndroidDetails(soundKey, alarm.vibrate, canLoop: canLoop),
+        android: _alarmAndroidDetails(soundKey, alarm.vibrate,
+            canLoop: canLoop,
+            seconds: alarm.ringSeconds,
+            minutes: alarm.delayMinutes),
         iOS: const DarwinNotificationDetails(
             presentAlert: true,
             presentSound: true,
@@ -519,6 +579,14 @@ class AlarmService {
 
   /// Web/PWA: chỉ hẹn giờ khi ứng dụng đang mở, không lên lịch nền.
   void _rescheduleWeb(LocalStore store) {
+    _delayed.removeWhere((id, timer) {
+      if (store.alarms
+          .any((a) => a.id == id && (a.enabled || a.mode == 'once'))) {
+        return false;
+      }
+      timer.cancel();
+      return true;
+    });
     for (final timer in _webTimers) {
       timer.cancel();
     }
@@ -528,6 +596,11 @@ class AlarmService {
       if (next == null) continue;
       final delay = next.difference(DateTime.now());
       if (delay.isNegative || delay == Duration.zero) continue;
+      if (delay > const Duration(days: 24)) {
+        _webTimers
+            .add(Timer(const Duration(days: 24), () => _rescheduleWeb(store)));
+        continue;
+      }
       _webTimers.add(Timer(delay, () async {
         try {
           await NotificationService.instance.plugin.show(
@@ -542,7 +615,7 @@ class AlarmService {
         } catch (_) {
           // Trình duyệt chặn thông báo: vẫn phát âm thanh khi tab đang mở.
         }
-        await _playSound(alarm.soundKey, alarm.volume, loop: true);
+        await _ring(alarm);
         if (alarm.mode == 'once') {
           await store.setAlarmEnabled(alarm.id, false);
         }

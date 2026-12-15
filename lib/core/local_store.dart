@@ -144,7 +144,9 @@ class PlannerEntry {
       reminderMinute: (json['reminderMinute'] as num?)?.toInt());
 }
 
-/// Các chế độ lặp hợp lệ của báo thức.
+/// Thời lượng tính bằng giây. Giá trị 0 là reo đến khi tắt.
+const alarmDurations = [30, 60, 180, 300, 600, 0];
+const alarmDelays = [5, 10, 15, 30];
 const alarmModes = ['once', 'daily', 'weekdays', 'monthly', 'yearly'];
 
 @immutable
@@ -158,6 +160,8 @@ class AlarmEntry {
     this.vibrate = true,
     this.soundKey = 'alarm_gentle',
     this.volume = 70,
+    this.ringSeconds = 60,
+    this.delayMinutes = 10,
     this.mode = 'daily',
     this.oneShotDate,
     this.weekdays = const [],
@@ -173,7 +177,7 @@ class AlarmEntry {
   final int hour, minute;
   final bool enabled, vibrate;
   final String soundKey;
-  final int volume;
+  final int volume, ringSeconds, delayMinutes;
 
   /// Ngày reo duy nhất dạng ISO khi [mode] là `once`.
   final String? oneShotDate;
@@ -195,6 +199,8 @@ class AlarmEntry {
     bool? vibrate,
     String? soundKey,
     int? volume,
+    int? ringSeconds,
+    int? delayMinutes,
     String? mode,
     String? oneShotDate,
     List<int>? weekdays,
@@ -211,6 +217,8 @@ class AlarmEntry {
         vibrate: vibrate ?? this.vibrate,
         soundKey: soundKey ?? this.soundKey,
         volume: volume ?? this.volume,
+        ringSeconds: ringSeconds ?? this.ringSeconds,
+        delayMinutes: delayMinutes ?? this.delayMinutes,
         mode: mode ?? this.mode,
         oneShotDate: oneShotDate ?? this.oneShotDate,
         weekdays: weekdays ?? this.weekdays,
@@ -228,6 +236,8 @@ class AlarmEntry {
         'vibrate': vibrate,
         'soundKey': soundKey,
         'volume': volume,
+        'ringSeconds': ringSeconds,
+        'delayMinutes': delayMinutes,
         'mode': mode,
         'oneShotDate': oneShotDate,
         'weekdays': weekdays,
@@ -247,6 +257,10 @@ class AlarmEntry {
       vibrate: json['vibrate'] as bool? ?? true,
       soundKey: json['soundKey'] as String? ?? 'alarm_gentle',
       volume: ((json['volume'] as num?)?.toInt() ?? 70).clamp(0, 100),
+      ringSeconds: alarmDurations.firstWhere((v) => v == json['ringSeconds'],
+          orElse: () => 60),
+      delayMinutes: alarmDelays.firstWhere((v) => v == json['delayMinutes'],
+          orElse: () => 10),
       mode: alarmModes.contains(mode) ? mode : 'daily',
       oneShotDate: json['oneShotDate'] as String?,
       weekdays: (json['weekdays'] as List?)
@@ -648,6 +662,11 @@ class LocalStore extends ChangeNotifier {
       await _secureStorage.write(key: _secureKeyName, value: keyText);
     }
     _dataKey = SecretKey(base64Decode(keyText));
+    final pending = _prefs.getString(_restoreKey);
+    if (pending != null) {
+      await _rollback(
+          jsonDecode(await _decrypt(pending)) as Map<String, dynamic>);
+    }
     final settings = await _readSecureValue(_privateKey);
     if (settings != null) {
       _private = Map<String, dynamic>.from(jsonDecode(settings) as Map);
@@ -1208,12 +1227,51 @@ class LocalStore extends ChangeNotifier {
     };
   }
 
-  /// Khôi phục bản sao lưu theo hướng "kiểm tra trước, ghi sau".
-  ///
-  /// Toàn bộ JSON được đọc và giải mã trong bộ nhớ trước khi dữ liệu cũ bị
-  /// thay đổi. Nếu bất kỳ mục nào hỏng, dữ liệu cũ được giữ nguyên và lỗi
-  /// được ném ra cho giao diện báo.
+  static const _restoreKey = 'restore.pending.v1';
+  bool _restoring = false;
+
+  Future<void> _put(String key, Object? value) async {
+    final ok = await switch (value) {
+      null => _prefs.remove(key),
+      int v => _prefs.setInt(key, v),
+      bool v => _prefs.setBool(key, v),
+      String v => _prefs.setString(key, v),
+      List v => _prefs.setStringList(key, v.cast<String>()),
+      _ => throw StateError('Kiểu dữ liệu không hợp lệ'),
+    };
+    if (!ok) throw StateError('Không ghi được dữ liệu $key');
+  }
+
+  Future<void> _rollback(Map<String, dynamic> old) async {
+    // Free space before replacing large lists on quota-limited browsers.
+    for (final key in old.keys.where((key) => key != _privateKey)) {
+      await _put(key, null);
+    }
+    for (final item in old.entries) {
+      if (item.key == _privateKey) {
+        await _secureStorage.write(
+            key: _privateKey, value: item.value as String?);
+      } else if (item.value != null) {
+        await _put(item.key, item.value);
+      }
+    }
+    await _put(_restoreKey, null);
+  }
+
   Future<void> importData(Map<String, dynamic> data) async {
+    if (_restoring || _prefs.containsKey(_restoreKey)) {
+      throw StateError('Chưa hoàn tất lần khôi phục trước.');
+    }
+    _restoring = true;
+    try {
+      await _coupleQuestionWrites;
+      await _importData(data);
+    } finally {
+      _restoring = false;
+    }
+  }
+
+  Future<void> _importData(Map<String, dynamic> data) async {
     if (data['format'] != 'love-care-backup-v1') {
       throw const FormatException('Tệp sao lưu không đúng định dạng.');
     }
@@ -1250,6 +1308,7 @@ class LocalStore extends ChangeNotifier {
     final noteImages = <String, List<int>>{};
     final notes = <NoteEntry>[];
     for (final item in readRaw('notes')) {
+      item.remove('imagePath');
       final bytes = decodeImage(item.remove('imageBytes'));
       final parsed = NoteEntry.fromJson(item);
       if (bytes != null) noteImages[parsed.id] = bytes;
@@ -1259,6 +1318,7 @@ class LocalStore extends ChangeNotifier {
     final outingImages = <String, List<int>>{};
     final outings = <OutingStop>[];
     for (final item in readRaw('outings')) {
+      item.remove('imagePath');
       final bytes = decodeImage(item.remove('imageBytes'));
       final parsed = OutingStop.fromJson(item);
       if (bytes != null) outingImages[parsed.id] = bytes;
@@ -1323,6 +1383,9 @@ class LocalStore extends ChangeNotifier {
           ? settings['updateLastCheck'] as String
           : null
     };
+    if ((privateSettings['cycleLength'] as int) <= 0) {
+      throw const FormatException('Độ dài chu kỳ không hợp lệ.');
+    }
     final seasonMonths = settings['seasonMonths'] is List
         ? (settings['seasonMonths'] as List)
             .whereType<num>()
@@ -1356,12 +1419,24 @@ class LocalStore extends ChangeNotifier {
 
     // 2. Ghi dữ liệu mới; lỗi giữa chừng thì trả lại toàn bộ trạng thái cũ.
     final oldNotes = _notes;
-    final oldPlanner = _planner;
     final oldOutings = _outings;
-    final oldTrips = _outingTrips;
-    final oldCycles = _cycles;
-    final oldAlarms = _alarms;
-    final oldPrivate = _private;
+    final created = <String>[];
+    Future<String> stageImage(List<int> bytes) async {
+      final path = await saveImageBytes(bytes);
+      created.add(path);
+      return path;
+    }
+
+    Future<void> cleanup(Iterable<String> paths) async {
+      for (final path in paths) {
+        try {
+          await deleteImage(path);
+        } catch (_) {
+          debugPrint('Không dọn được ảnh cũ.');
+        }
+      }
+    }
+
     try {
       final restoredNotes = <NoteEntry>[];
       for (final note in notes) {
@@ -1376,7 +1451,7 @@ class LocalStore extends ChangeNotifier {
                 locationAddress: note.locationAddress,
                 locationUrl: note.locationUrl,
                 favorite: note.favorite,
-                imagePath: await saveImageBytes(bytes),
+                imagePath: await stageImage(bytes),
                 updatedAt: note.updatedAt));
       }
       final restoredOutings = <OutingStop>[];
@@ -1392,9 +1467,56 @@ class LocalStore extends ChangeNotifier {
                 note: stop.note,
                 address: stop.address,
                 link: stop.link,
-                imagePath: await saveImageBytes(bytes),
+                imagePath: await stageImage(bytes),
                 cost: stop.cost,
                 sequence: stop.sequence));
+      }
+      final changes = <String, Object?>{
+        _notesKey: await _encrypt(jsonEncode(restoredNotes)),
+        _plannerKey: await _encrypt(jsonEncode(planner)),
+        _outingsKey: await _encrypt(jsonEncode(restoredOutings)),
+        _outingTripsKey: await _encrypt(jsonEncode(trips)),
+        _cyclesKey: await _encrypt(jsonEncode(cycles)),
+        _alarmsKey: await _encrypt(jsonEncode(alarms)),
+        _coupleQuestionsKey: await _encrypt(jsonEncode(questions)),
+        if (seasonMonths != null)
+          _seasonKey: seasonMonths.map((m) => m.toString()).toList(),
+        for (final group in _notificationGroups)
+          if (notificationSettings[group] is bool)
+            'notifications.$group.v1': notificationSettings[group],
+        _reminderKey: settings['remindersEnabled'] == true,
+        _reminderTimeKey: settings['reminderHour'] is num
+            ? (settings['reminderHour'] as num).toInt().clamp(0, 23)
+            : 20,
+        'reminders.minute.v1': settings['reminderMinute'] is num
+            ? (settings['reminderMinute'] as num).toInt().clamp(0, 59)
+            : 0,
+      };
+      final privateValue = await _encrypt(jsonEncode(privateSettings));
+      final old = <String, dynamic>{
+        for (final key in changes.keys) key: _prefs.get(key),
+        _privateKey: await _secureStorage.read(key: _privateKey),
+      };
+      try {
+        await _put(_restoreKey, await _encrypt(jsonEncode(old)));
+      } catch (_) {
+        await _prefs.reload();
+        rethrow;
+      }
+      try {
+        for (final item in changes.entries) {
+          await _put(item.key, item.value);
+        }
+        await _secureStorage.write(key: _privateKey, value: privateValue);
+        await _put(_restoreKey, null);
+      } catch (_) {
+        try {
+          await _rollback(old);
+        } catch (_) {
+          await _prefs.reload();
+          throw StateError('Cần mở lại ứng dụng để hoàn tác khôi phục.');
+        }
+        rethrow;
       }
       _notes = restoredNotes;
       _planner = planner;
@@ -1403,59 +1525,17 @@ class LocalStore extends ChangeNotifier {
       _cycles = cycles;
       _alarms = alarms;
       _private = privateSettings;
-      await _saveList(_notesKey, _notes, (e) => e.toJson());
-      await _saveList(_plannerKey, _planner, (e) => e.toJson());
-      await _saveList(_outingsKey, _outings, (e) => e.toJson());
-      await _saveList(_outingTripsKey, _outingTrips, (e) => e.toJson());
-      await _saveList(_cyclesKey, _cycles, (e) => e.toJson());
-      await _saveList(_alarmsKey, _alarms, (e) => e.toJson());
-      await _savePrivate();
-      if (seasonMonths != null) {
-        await _prefs.setStringList(
-            _seasonKey, seasonMonths.map((month) => month.toString()).toList());
-      }
-      for (final group in _notificationGroups) {
-        if (notificationSettings[group] is bool) {
-          await _prefs.setBool(
-              'notifications.$group.v1', notificationSettings[group] as bool);
-        }
-      }
-      await _prefs.setBool(
-          _reminderKey,
-          settings['remindersEnabled'] is bool
-              ? settings['remindersEnabled'] as bool
-              : false);
-      await _prefs.setInt(
-          _reminderTimeKey,
-          settings['reminderHour'] is num
-              ? (settings['reminderHour'] as num).toInt()
-              : 20);
-      await _prefs.setInt(
-          'reminders.minute.v1',
-          settings['reminderMinute'] is num
-              ? (settings['reminderMinute'] as num).toInt()
-              : 0);
-      await _coupleQuestionWrites;
-      await _writeCoupleQuestions(questions);
-    } catch (error) {
-      _notes = oldNotes;
-      _planner = oldPlanner;
-      _outings = oldOutings;
-      _outingTrips = oldTrips;
-      _cycles = oldCycles;
-      _alarms = oldAlarms;
-      _private = oldPrivate;
+      _coupleQuestions = questions;
+      _decodeFailures.clear();
+    } catch (_) {
+      await cleanup(created);
       rethrow;
     }
-
-    // 3. Chỉ xóa ảnh cũ sau khi dữ liệu mới đã ghi thành công.
-    for (final note in oldNotes) {
-      if (note.imagePath != null) await deleteImage(note.imagePath!);
-    }
-    for (final stop in oldOutings) {
-      if (stop.imagePath != null) await deleteImage(stop.imagePath!);
-    }
     notifyListeners();
+    await cleanup([
+      ...oldNotes.map((e) => e.imagePath),
+      ...oldOutings.map((e) => e.imagePath)
+    ].whereType<String>());
   }
 
   Future<void> clearAll() async {

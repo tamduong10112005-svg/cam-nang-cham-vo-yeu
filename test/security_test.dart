@@ -1,8 +1,23 @@
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+// ignore: depend_on_referenced_packages
+import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
 
 import 'package:cam_nang_cham_vo_yeu/core/local_store.dart';
+
+class FailingStore extends InMemorySharedPreferencesStore {
+  FailingStore() : super.empty();
+  int failures = 0;
+  @override
+  Future<bool> setValue(String valueType, String key, Object value) async {
+    if (failures > 0 && key.endsWith('planner.v1')) {
+      failures--;
+      return false;
+    }
+    return super.setValue(valueType, key, value);
+  }
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -47,8 +62,8 @@ void main() {
     const storage = FlutterSecureStorage();
     final store = LocalStore();
     await store.initialize();
-    await store.saveEntry(
-        const NoteEntry(id: 'n', title: 'Phở', category: 'Món ăn'));
+    await store
+        .saveEntry(const NoteEntry(id: 'n', title: 'Phở', category: 'Món ăn'));
     final before = await storage.read(key: 'loveCare.dataKey.v1');
     expect(before, isNotNull);
 
@@ -61,18 +76,48 @@ void main() {
     await reopened.initialize();
     expect(reopened.notes, isEmpty);
 
-    await reopened.saveEntry(
-        const NoteEntry(id: 'm', title: 'Trà', category: 'Món ăn'));
+    await reopened
+        .saveEntry(const NoteEntry(id: 'm', title: 'Trà', category: 'Món ăn'));
     final again = LocalStore();
     await again.initialize();
     expect(again.notes.single.title, 'Trà');
   });
 
+  for (final failures in [1, 2]) {
+    test('restore recovers after $failures interrupted writes on disk',
+        () async {
+      final disk = FailingStore();
+      SharedPreferencesStorePlatform.instance = disk;
+      final store = LocalStore();
+      await store.initialize();
+      await store.saveEntry(
+          const NoteEntry(id: 'old', title: 'Cũ', category: 'Món ăn'));
+      await store.savePlanner(
+          const PlannerEntry(id: 'old', kind: 'Kỷ niệm', title: 'Cũ'));
+      await store.saveNickname('Tên cũ');
+      final backup = await store.exportData();
+      backup['notes'] = [];
+      backup['planner'] = [];
+      disk.failures = failures;
+      await expectLater(store.importData(backup), throwsStateError);
+      expect(store.notes.single.id, 'old');
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.reload();
+      expect(prefs.containsKey('restore.pending.v1'), failures == 2);
+      final reopened = LocalStore();
+      await reopened.initialize();
+      expect(reopened.notes.single.id, 'old');
+      expect(reopened.planner.single.id, 'old');
+      expect(reopened.nickname, 'Tên cũ');
+      expect(prefs.containsKey('restore.pending.v1'), false);
+    });
+  }
+
   test('invalid image in backup keeps old data intact', () async {
     final store = LocalStore();
     await store.initialize();
-    await store.saveEntry(
-        const NoteEntry(id: 'old', title: 'Cũ', category: 'Món ăn'));
+    await store
+        .saveEntry(const NoteEntry(id: 'old', title: 'Cũ', category: 'Món ăn'));
     await store.savePlanner(
         const PlannerEntry(id: 'p', kind: 'Kỷ niệm', title: 'Ngày cưới'));
 

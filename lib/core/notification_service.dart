@@ -11,7 +11,7 @@ class NotificationService {
   NotificationService._();
   static final instance = NotificationService._();
 
-  /// Dải ID dành riêng cho báo thức và lịch ngủ thêm.
+  /// Dải ID dành riêng cho báo thức và lịch reo lại.
   static const int alarmIdBase = 2000000000;
   final FlutterLocalNotificationsPlugin _plugin =
       FlutterLocalNotificationsPlugin();
@@ -148,55 +148,17 @@ class NotificationService {
       final isMonthly = entry.repeat == 'monthly';
       final isDaily = entry.repeat == 'daily';
       final isWeekly = entry.repeat == 'weekly';
-      final repeats = isAnnual || isMonthly || isDaily || isWeekly;
       final hour = entry.reminderHour ?? store.reminderHour;
       final minute = entry.reminderMinute ?? store.reminderMinute;
-      var day = tz.TZDateTime(tz.local, entry.date!.year, entry.date!.month,
-          entry.date!.day, hour, minute);
-      if (repeats && !day.isAfter(now)) {
-        if (isDaily) {
-          day = tz.TZDateTime(
-              tz.local, now.year, now.month, now.day, hour, minute);
-          if (!day.isAfter(now)) day = day.add(const Duration(days: 1));
-        } else if (isWeekly) {
-          final daysUntil = (day.weekday - now.weekday + 7) % 7;
-          day = tz.TZDateTime(
-                  tz.local, now.year, now.month, now.day, hour, minute)
-              .add(Duration(days: daysUntil));
-          if (!day.isAfter(now)) day = day.add(const Duration(days: 7));
-        } else if (isAnnual) {
-          day = tz.TZDateTime(
-              tz.local, now.year + 1, day.month, day.day, hour, minute);
-        } else {
-          var year = now.year;
-          var month = now.month;
-          while (true) {
-            final candidate =
-                tz.TZDateTime(tz.local, year, month, day.day, hour, minute);
-            if (candidate.isAfter(now)) {
-              day = candidate;
-              break;
-            }
-            month++;
-            if (month == 13) {
-              month = 1;
-              year++;
-            }
-          }
-        }
-      }
+      final initial = DateTime(
+          entry.date!.year, entry.date!.month, entry.date!.day, hour, minute);
       final offsets =
           entry.kind == 'Kỷ niệm' && isAnnual ? [30, 7, 3, 1, 0] : [0];
       for (final daysBefore in offsets) {
-        var target = day.subtract(Duration(days: daysBefore));
-        final scheduled = tz.TZDateTime(
-            tz.local, target.year, target.month, target.day, hour, minute);
-        if (!scheduled.isAfter(now) && !repeats) continue;
-        // Move annual pre-reminders to next year if this year's date has passed.
-        if (isAnnual && !scheduled.isAfter(now)) {
-          target = tz.TZDateTime(tz.local, target.year + 1, target.month,
-              target.day, hour, minute);
-        }
+        final next = nextReminder(initial, now.toLocal(), entry.repeat,
+            daysBefore: daysBefore);
+        if (next == null) continue;
+        final target = tz.TZDateTime.from(next, tz.local);
         final id = 100 +
             ((entry.id.hashCode & 0x7fffffff) % 100000) * 100 +
             daysBefore;
@@ -278,24 +240,12 @@ class NotificationService {
       final minute = entry.reminderMinute ?? store.reminderMinute;
       final initial = DateTime(
           entry.date!.year, entry.date!.month, entry.date!.day, hour, minute);
-      final occurrence = _nextWebOccurrence(initial, now, hour, entry.repeat);
       final offsets =
           entry.kind == 'Kỷ niệm' && isAnnual ? [30, 7, 3, 1, 0] : [0];
       for (final daysBefore in offsets) {
-        var target = occurrence.subtract(Duration(days: daysBefore));
-        if (!target.isAfter(now)) {
-          if (isAnnual) {
-            final nextYearOccurrence = _nextWebOccurrence(
-                DateTime(occurrence.year + 1, occurrence.month, occurrence.day,
-                    hour, minute),
-                now,
-                hour,
-                'yearly');
-            target = nextYearOccurrence.subtract(Duration(days: daysBefore));
-          } else {
-            continue;
-          }
-        }
+        final target =
+            nextReminder(initial, now, entry.repeat, daysBefore: daysBefore);
+        if (target == null) continue;
         final id = 100 +
             ((entry.id.hashCode & 0x7fffffff) % 100000) * 100 +
             daysBefore;
@@ -329,6 +279,11 @@ class NotificationService {
       VoidCallback reschedule) {
     final delay = when.difference(DateTime.now());
     if (delay.isNegative || delay == Duration.zero) return;
+    // Browser timers have a signed 32-bit millisecond limit.
+    if (delay > const Duration(days: 24)) {
+      _webTimers.add(Timer(const Duration(days: 24), reschedule));
+      return;
+    }
     _webTimers.add(Timer(delay, () async {
       try {
         await _plugin.show(
@@ -341,50 +296,35 @@ class NotificationService {
       reschedule();
     }));
   }
+}
 
-  DateTime _nextWebOccurrence(
-      DateTime initial, DateTime now, int hour, String repeat) {
-    var year = now.year;
-    var month = now.month;
-    final day = initial.day;
-    switch (repeat) {
-      case 'daily':
-        var candidate = DateTime(year, month, now.day, hour, initial.minute);
-        if (!candidate.isAfter(now)) {
-          candidate = candidate.add(const Duration(days: 1));
-        }
-        return candidate;
-      case 'weekly':
-        final daysUntil = (initial.weekday - now.weekday + 7) % 7;
-        var candidate = DateTime(year, month, now.day, hour, initial.minute)
-            .add(Duration(days: daysUntil));
-        if (!candidate.isAfter(now)) {
-          candidate = candidate.add(const Duration(days: 7));
-        }
-        return candidate;
-      case 'monthly':
-        while (true) {
-          final lastDay = DateTime(year, month + 1, 0).day;
-          final candidate = DateTime(year, month, day.clamp(1, lastDay), hour,
-              initial.minute, initial.second);
-          if (candidate.isAfter(now)) return candidate;
-          month++;
-          if (month == 13) {
-            month = 1;
-            year++;
-          }
-        }
-      case 'yearly':
-        while (true) {
-          final lastDay = DateTime(year, initial.month + 1, 0).day;
-          final candidate = DateTime(year, initial.month, day.clamp(1, lastDay),
-              hour, initial.minute, initial.second);
-          if (candidate.isAfter(now)) return candidate;
-          year++;
-        }
-      default:
-        return DateTime(
-            initial.year, initial.month, initial.day, hour, initial.minute);
-    }
+// Match calendar_entries.dart and Android's date matching: skip a month
+// without the requested day instead of silently rolling into the next one.
+DateTime? nextReminder(DateTime initial, DateTime now, String repeat,
+    {int daysBefore = 0}) {
+  DateTime at(DateTime date, int shift) => DateTime(
+      date.year, date.month, date.day + shift, initial.hour, initial.minute);
+  final first = at(initial, -daysBefore);
+  if (first.isAfter(now)) return first;
+  switch (repeat) {
+    case 'daily':
+    case 'weekly':
+      final weekly = repeat == 'weekly';
+      final delta = weekly ? (initial.weekday - now.weekday + 7) % 7 : 0;
+      final candidate = at(now, delta);
+      return candidate.isAfter(now) ? candidate : at(candidate, weekly ? 7 : 1);
+    case 'monthly':
+    case 'yearly':
+      final annual = repeat == 'yearly';
+      for (var offset = 0; offset <= 8; offset++) {
+        final month = annual
+            ? DateTime(now.year + offset, initial.month)
+            : DateTime(now.year, now.month + offset);
+        final date = DateTime(month.year, month.month, initial.day);
+        if (date.month != month.month) continue;
+        final notice = at(date, -daysBefore);
+        if (notice.isAfter(now) && !notice.isBefore(first)) return notice;
+      }
   }
+  return null;
 }

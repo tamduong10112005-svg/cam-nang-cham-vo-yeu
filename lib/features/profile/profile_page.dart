@@ -990,9 +990,34 @@ Bạn có thể xóa dữ liệu trong ứng dụng hoặc gỡ ứng dụng. T�
       final safetyPath = await writeSafetyBackup(
           const JsonEncoder.withIndent('  ').convert(
               await store.exportData(appVersion: await _backupVersion())));
-      await store.importData(data);
-      await NotificationService.instance.reschedule(store);
-      await AlarmService.instance.rescheduleAlarms(store);
+      if (!kIsWeb && safetyPath == null) {
+        throw StateError('Không tạo được bản tạm trên máy.');
+      }
+      if (!context.mounted) return;
+      final navigator = Navigator.of(context, rootNavigator: true);
+      final progress = DialogRoute<void>(
+          context: context,
+          barrierDismissible: false,
+          builder: (_) => const PopScope(
+              canPop: false,
+              child: Center(child: CircularProgressIndicator())));
+      navigator.push(progress);
+      try {
+        await store.importData(data);
+      } finally {
+        if (progress.isActive) navigator.removeRoute(progress);
+      }
+      try {
+        await NotificationService.instance.reschedule(store);
+        await AlarmService.instance.rescheduleAlarms(store);
+      } catch (_) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+              content: Text(
+                  'Đã khôi phục dữ liệu. Hãy mở lại ứng dụng để đặt lại lịch nhắc và báo thức.')));
+        }
+        return;
+      }
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
             content: Text(safetyPath == null
@@ -1001,9 +1026,8 @@ Bạn có thể xóa dữ liệu trong ứng dụng hoặc gỡ ứng dụng. T�
       }
     } catch (e) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            content: Text(
-                'Tệp sao lưu không hợp lệ, dữ liệu cũ được giữ nguyên: $e')));
+        ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Không thể hoàn tất khôi phục. $e')));
       }
     }
   }

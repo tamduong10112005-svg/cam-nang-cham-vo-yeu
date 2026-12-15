@@ -286,7 +286,7 @@ class _AlarmEditorSheetState extends State<AlarmEditorSheet>
   late int _dayOfMonth;
   late bool _vibrate;
   late String _soundKey;
-  late int _volume;
+  late int _volume, _ringSeconds, _delayMinutes;
   String? _error;
   bool _saving = false;
   bool _testing = false;
@@ -316,6 +316,8 @@ class _AlarmEditorSheetState extends State<AlarmEditorSheet>
             now.year, now.month, now.day + (defaultTime.isAfter(now) ? 0 : 1));
     _month = alarm?.month ?? now.month;
     _dayOfMonth = alarm?.dayOfMonth ?? now.day;
+    _ringSeconds = alarm?.ringSeconds ?? 60;
+    _delayMinutes = alarm?.delayMinutes ?? 10;
     _vibrate = alarm?.vibrate ?? true;
     _soundKey = alarm?.soundKey ?? widget.store.alarmSound;
     _volume = alarm?.volume ?? widget.store.alarmVolume;
@@ -502,6 +504,8 @@ class _AlarmEditorSheetState extends State<AlarmEditorSheet>
       minute: _time.minute,
       enabled: widget.alarm?.enabled ?? true,
       vibrate: _vibrate,
+      ringSeconds: _ringSeconds,
+      delayMinutes: _delayMinutes,
       soundKey: _soundKey,
       volume: _volume,
       mode: mode,
@@ -685,11 +689,50 @@ class _AlarmEditorSheetState extends State<AlarmEditorSheet>
                     decoration: const InputDecoration(
                         labelText: 'Nhãn',
                         hintText: 'Ví dụ: Dậy pha cà phê cho nàng')),
+                const SizedBox(height: 12),
+                DropdownButtonFormField<int>(
+                    initialValue: _ringSeconds,
+                    decoration:
+                        const InputDecoration(labelText: 'Thời gian reo'),
+                    items: [
+                      for (final seconds in alarmDurations)
+                        DropdownMenuItem(
+                            value: seconds,
+                            child: Text(switch (seconds) {
+                              0 => 'Đến khi tắt',
+                              30 => '30 giây',
+                              _ => '${seconds ~/ 60} phút'
+                            }))
+                    ],
+                    onChanged: (value) =>
+                        setState(() => _ringSeconds = value!)),
+                const SizedBox(height: 12),
+                DropdownButtonFormField<int>(
+                    initialValue: _delayMinutes,
+                    decoration: const InputDecoration(labelText: 'Reo lại sau'),
+                    items: [
+                      for (final minutes in alarmDelays)
+                        DropdownMenuItem(
+                            value: minutes, child: Text('$minutes phút'))
+                    ],
+                    onChanged: (value) =>
+                        setState(() => _delayMinutes = value!)),
+                if (AlarmService.usesAndroidAlarmVolume)
+                  TextButton.icon(
+                      icon: const Icon(Icons.fullscreen),
+                      label: const Text('Cho phép toàn màn hình khi khóa máy'),
+                      onPressed: () async {
+                        final ok =
+                            await AlarmService.instance.allowFullScreen();
+                        if (mounted) {
+                          setState(() => _error = ok
+                              ? null
+                              : 'Máy chưa cho phép toàn màn hình. Bạn vẫn có thể tắt chuông trên thông báo.');
+                        }
+                      }),
                 SwitchListTile(
                     contentPadding: EdgeInsets.zero,
                     title: const Text('Rung khi reo'),
-                    subtitle: const Text(
-                        'Chuông và rung tự dừng sau 1 phút trên Android 8 trở lên'),
                     value: _vibrate,
                     onChanged: (value) => setState(() => _vibrate = value)),
                 const SizedBox(height: 4),
@@ -700,7 +743,7 @@ class _AlarmEditorSheetState extends State<AlarmEditorSheet>
                   TextButton.icon(
                       onPressed: _testing || _saving ? null : _testAndroidAlert,
                       icon: const Icon(Icons.notifications_active_outlined),
-                      label: const Text('Thử thông báo và chuông')),
+                      label: const Text('Thử thông báo và chuông (7 giây)')),
                 if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android)
                   TextButton.icon(
                       onPressed:
@@ -755,7 +798,7 @@ class _AlarmEditorSheetState extends State<AlarmEditorSheet>
                           onChangeEnd: _setVolume)),
                   Text('$_volume%', style: const TextStyle(fontSize: 12)),
                   IconButton(
-                      tooltip: 'Nghe thử ở mức này',
+                      tooltip: 'Nghe thử 7 giây ở mức này',
                       icon: const Icon(Icons.play_circle_outline),
                       onPressed: () => AlarmService.instance
                           .playPreview(_soundKey, _volume)),

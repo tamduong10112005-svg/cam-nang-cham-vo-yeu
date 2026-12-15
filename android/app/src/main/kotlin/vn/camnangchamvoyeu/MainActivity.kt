@@ -17,6 +17,25 @@ class MainActivity : FlutterActivity() {
     private val volumeChannel = "vn.camnangchamvoyeu/alarm_volume"
     private val alarmSoundFiles by lazy { AlarmSoundFiles(applicationContext) }
 
+    override fun onCreate(savedInstanceState: android.os.Bundle?) {
+        super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) openRingingAlarm(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        openRingingAlarm(intent)
+    }
+
+    private fun openRingingAlarm(source: Intent) {
+        if (source.action != "SELECT_NOTIFICATION" ||
+            source.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        val id = source.getIntExtra("notificationId", 0)
+        if (id in 2000000000 until 2020000000) {
+            startActivity(Intent(this, RingingActivity::class.java).putExtra("id", id))
+        }
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         configureUpdateChannel(flutterEngine)

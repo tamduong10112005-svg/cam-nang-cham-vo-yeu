@@ -17,7 +17,9 @@
 - Chu kỳ lưu lịch sử, triệu chứng, tâm trạng và mức đau. Mục Kỳ kinh cá nhân lưu triệu chứng thường gặp của bạn và cách chăm sóc phù hợp, bên cạnh Cẩm nang phổ biến. Dự đoán chỉ để tham khảo, không chẩn đoán và không dùng để tránh thai.
 - Nhắc nhở hỗ trợ lịch theo giờ/phút và lặp hằng ngày, hằng tuần, hằng tháng hoặc hằng năm; tìm kiếm, ẩn việc đã xong, và tách riêng "bật nhắc" với "hiện nội dung trên màn hình khóa".
 - Tab Lịch mở lịch tháng và có lối vào Báo thức, Đi chơi, Chu kỳ và Nhắc nhở. Mục Nhắc nhở lọc theo kỷ niệm, việc cần làm, sức khỏe hoặc lịch hẹn.
-- Vào **Lịch → Báo thức** để chọn giờ, chuông có sẵn hoặc tệp nhạc/ghi âm trên Android. Thanh trượt dùng âm lượng báo thức của máy. Từ Android 8 trở lên, báo thức tự dừng sau một phút và có nút Tắt hoặc Ngủ thêm 10 phút. Trên PWA báo thức chỉ reo khi tab đang mở.
+- Vào **Lịch → Báo thức** để chọn giờ, chuông có sẵn hoặc tệp nhạc/ghi âm trên Android. Thanh trượt dùng âm lượng báo thức của máy. Nghe thử tối đa 7 giây. Mỗi báo thức có thể reo 30 giây, 1, 3, 5, 10 phút hoặc đến khi tắt. Nút **Reo lại sau** dùng khoảng 5, 10, 15 hoặc 30 phút. Lịch cũ mặc định reo 1 phút và reo lại sau 10 phút.
+- Trên Android, bấm **Tắt báo thức** hoặc **Reo lại sau … phút** ngay trên thông báo. Trong phần sửa báo thức, chọn **Cho phép toàn màn hình khi khóa máy** nếu thiết bị yêu cầu cấp quyền. Android quyết định hiển thị toàn màn hình hoặc thông báo. Tự dừng theo thời lượng cần Android 8 trở lên. Trên PWA, giữ tab mở để phát chuông và dùng các nút trong app.
+- Lịch nhắc theo tháng hoặc năm sẽ bỏ qua ngày không tồn tại (ví dụ ngày 31 trong tháng 2).
 - Kỷ niệm hỗ trợ nhắc trước ngày; việc chăm sóc có ưu tiên và trạng thái; có thể quản lý tháng mùa mưa.
 - Lịch đi chơi cho phép tạo nhiều kế hoạch, sắp xếp lại thứ tự, thêm các điểm đến theo khung giờ, ghi chú, địa chỉ/liên kết, ảnh và chi phí; có tổng chi phí và chia sẻ lịch trình.
 - Hồ sơ có biệt danh, PIN, sinh trắc học nếu thiết bị hỗ trợ, sao lưu/khôi phục dữ liệu và cài đặt giao diện.
@@ -41,7 +43,7 @@
 - Mỗi Android release dùng tag phiên bản trùng với `version` trong `pubspec.yaml`: nếu `pubspec.yaml` ghi `1.0.13+14` thì tag là `v1.0.13` (bỏ phần `+build`). Workflow kiểm tra tag khớp phiên bản và dừng nếu lệch, sau đó chạy analyze/test rồi mới tạo release và đính kèm `app-release.apk`.
 - Ứng dụng Android có mục **Hồ sơ → Cập nhật ứng dụng** để kiểm tra release mới. Tệp APK được đối chiếu SHA-256 với `digest` do GitHub công bố trước khi cài; sai mã kiểm tra sẽ bị từ chối. Người dùng xác nhận cài đặt trên Android; ứng dụng không thể tự cài âm thầm.
 - Workflow **Build and publish web app** tạo bản PWA và trang tải trên GitHub Pages từ nhánh `main`.
-- Khóa ký Android và mật khẩu là bí mật; không đưa `android/upload-keystore.jks`, `android/key.properties`, APK/AAB hoặc mật khẩu vào Git.
+- Build Android release cần khóa ký hợp lệ. Quy trình phát hành dừng nếu thiếu thông tin ký. Khóa ký Android và mật khẩu là bí mật; không đưa `android/upload-keystore.jks`, `android/key.properties`, APK/AAB hoặc mật khẩu vào Git.
 
 ## Build từ mã nguồn
 

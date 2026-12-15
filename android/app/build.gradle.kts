@@ -41,7 +41,10 @@ android {
                     storePassword = uploadSigning.getProperty("storePassword")
                 }
             } else {
-                signingConfig = signingConfigs.getByName("debug")
+                signingConfig = null
+                tasks.matching { it.name == "preReleaseBuild" }.configureEach {
+                    doFirst { throw GradleException("Release requires android/key.properties and a valid signing keystore.") }
+                }
             }
         }
     }

@@ -4,6 +4,12 @@
 
 ## [Unreleased]
 
+## [1.0.23]
+- Nghe thử chuông tối đa 7 giây. Chọn thời gian reo 30 giây, 1, 3, 5, 10 phút hoặc đến khi tắt cho từng báo thức.
+- Chọn reo lại sau 5, 10, 15 hoặc 30 phút. Trên Android, có thể tắt hoặc hẹn reo lại ngay trên thông báo. Màn hình khóa có nút Tắt báo thức lớn khi thiết bị cho phép hiển thị toàn màn hình.
+- Sửa cách tính ngày nhắc kỷ niệm và lịch lặp, kể cả ngày cuối tháng và lịch bắt đầu trong tương lai trên web.
+- Tự hoàn tác nếu quá trình khôi phục dữ liệu bị gián đoạn. Phân biệt lỗi nhập dữ liệu với lỗi đặt lại lịch nhắc.
+
 ## [1.0.22]
 - Bản dựng 24 thêm tiền tố CNCV, ngày giờ sao lưu và phiên bản ứng dụng vào tên tệp sao lưu.
 - Thêm mục Hỏi nhau trong Sổ tay. Người đặt câu hỏi có câu trả lời hiện trước, kèm trạng thái chờ từng người. Hỗ trợ nội dung nhiều dòng, emoji và bản sao lưu.

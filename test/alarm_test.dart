@@ -40,10 +40,28 @@ void main() {
         scheduled.arguments['id'], NotificationService.alarmIdBase + 10000051);
     expect(scheduled.arguments['payload'], 'alarm_snooze:alarm_bell:0');
     final details = scheduled.arguments['platformSpecifics'] as Map;
-    expect(details['fullScreenIntent'], isFalse);
+    expect(details['fullScreenIntent'], isTrue);
     expect(details['playSound'], isTrue);
     expect(details['enableVibration'], isFalse);
     expect(details['timeoutAfter'], 60000);
+    for (final seconds in alarmDurations) {
+      for (final minutes in alarmDelays) {
+        final before = DateTime.now().toUtc();
+        await alarmActionBackground(NotificationResponse(
+            notificationResponseType:
+                NotificationResponseType.selectedNotificationAction,
+            id: NotificationService.alarmIdBase + 51,
+            actionId: 'alarm_snooze_${minutes}_$seconds',
+            payload: 'alarm:alarm_bell:0:test'));
+        final args = calls.last.arguments as Map;
+        final next =
+            DateTime.parse(args['scheduledDateTimeISO8601'] as String).toUtc();
+        expect(next.difference(before).inSeconds, closeTo(minutes * 60, 2));
+        final options = args['platformSpecifics'] as Map;
+        expect(options['timeoutAfter'], seconds == 0 ? null : seconds * 1000);
+        expect(options['actions'][0]['title'], 'Reo lại sau $minutes phút');
+      }
+    }
   });
 
   group('AlarmEntry', () {
@@ -57,6 +75,8 @@ void main() {
         weekdays: [1, 5],
         soundKey: 'alarm_bell',
         volume: 55,
+        ringSeconds: 0,
+        delayMinutes: 30,
         vibrate: false,
       );
       final restored =
@@ -73,6 +93,8 @@ void main() {
       expect(legacy.mode, 'daily');
       expect(legacy.label, isEmpty);
       expect(legacy.volume, 70);
+      expect(legacy.ringSeconds, 60);
+      expect(legacy.delayMinutes, 10);
       expect(legacy.soundKey, 'alarm_gentle');
       expect(legacy.enabled, isTrue);
       expect(legacy.weekdays, isEmpty);

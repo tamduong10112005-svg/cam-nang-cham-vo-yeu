@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/foundation.dart';
 import 'package:local_auth/local_auth.dart';
 import 'core/app_update_service.dart';
+import 'core/alarm_service.dart';
 import 'core/local_store.dart';
 import 'core/security.dart';
 import 'core/stored_image.dart';
@@ -64,6 +65,38 @@ class LoveCareApp extends StatelessWidget {
                     color: background.withValues(alpha: dark ? .78 : .74)),
               ],
               child!,
+              if (kIsWeb)
+                ValueListenableBuilder<AlarmEntry?>(
+                  valueListenable: AlarmService.instance.ringing,
+                  builder: (context, alarm, _) => alarm == null
+                      ? const SizedBox.shrink()
+                      : Material(
+                          child: SafeArea(
+                              child: Center(
+                                  child: SingleChildScrollView(
+                                      padding: const EdgeInsets.all(24),
+                                      child: Column(children: [
+                                        const Icon(Icons.alarm, size: 64),
+                                        const Text('Báo thức',
+                                            style: TextStyle(fontSize: 28)),
+                                        const SizedBox(height: 40),
+                                        FilledButton(
+                                            onPressed: AlarmService
+                                                .instance.stopPreview,
+                                            style: FilledButton.styleFrom(
+                                                minimumSize:
+                                                    const Size(260, 76)),
+                                            child: const Text('Tắt báo thức',
+                                                style:
+                                                    TextStyle(fontSize: 22))),
+                                        const SizedBox(height: 16),
+                                        OutlinedButton(
+                                            onPressed:
+                                                AlarmService.instance.delayRing,
+                                            child: Text(
+                                                'Reo lại sau ${alarm.delayMinutes} phút')),
+                                      ]))))),
+                ),
             ]);
           },
           home: LockGate(store: store),
