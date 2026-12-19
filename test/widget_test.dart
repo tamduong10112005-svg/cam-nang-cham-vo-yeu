@@ -3,6 +3,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:cam_nang_cham_vo_yeu/app.dart';
+import 'package:cam_nang_cham_vo_yeu/core/alarm_service.dart';
 import 'package:cam_nang_cham_vo_yeu/core/local_store.dart';
 import 'package:cam_nang_cham_vo_yeu/features/calendar/personal_calendar_page.dart';
 import 'package:cam_nang_cham_vo_yeu/features/cycle/cycle_page.dart';
@@ -14,6 +15,28 @@ import 'package:cam_nang_cham_vo_yeu/features/reminders/reminders_page.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  testWidgets('a deliberate swipe up stops only this ring', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    FlutterSecureStorage.setMockInitialValues({});
+    final store = LocalStore();
+    await store.initialize();
+    const alarm = AlarmEntry(id: 'daily', hour: 7, minute: 0);
+    await store.saveAlarm(alarm);
+    final service = AlarmService.instance;
+    addTearDown(service.stopPreview);
+    service.ringing.value = alarm;
+    await tester.pumpWidget(LoveCareApp(store: store));
+    final hint = find.text('↑  Vuốt lên để tắt báo thức');
+    expect(hint, findsOneWidget);
+    await tester.drag(hint, const Offset(140, -10));
+    await tester.pump();
+    expect(service.ringing.value, alarm);
+    await tester.drag(hint, const Offset(0, -160));
+    await tester.pump();
+    expect(hint, findsNothing);
+    expect(service.ringing.value, isNull);
+    expect(store.alarms.single.enabled, isTrue);
+  });
   testWidgets('shows the four main tabs and opens management from the calendar',
       (tester) async {
     await tester.binding.setSurfaceSize(const Size(440, 840));

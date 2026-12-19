@@ -40,6 +40,26 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
         configureUpdateChannel(flutterEngine)
         configureVolumeChannel(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "vn.camnangchamvoyeu/advance")
+            .setMethodCallHandler { call, result ->
+                val scheduler = ReminderScheduler(applicationContext)
+                try {
+                    when (call.method) {
+                        "sync" -> {
+                            scheduler.sync(call.argument<String>("group")!!, call.argument<List<Map<String, Any>>>("items")!!)
+                            result.success(scheduler.skipped())
+                        }
+                        "skipped" -> result.success(scheduler.skipped())
+                        "skip" -> {
+                            scheduler.skip(call.argument<String>("key")!!, call.argument<Long>("due")!!)
+                            result.success(null)
+                        }
+                        else -> result.notImplemented()
+                    }
+                } catch (e: Exception) {
+                    result.error("schedule", e.message, null)
+                }
+            }
     }
 
     private fun configureVolumeChannel(flutterEngine: FlutterEngine) {
@@ -60,6 +80,10 @@ class MainActivity : FlutterActivity() {
                         }
                     }
                     "getAlarmVolume" -> result.success(alarmVolumePercent(audio))
+                    "canUseFullScreen" -> result.success(
+                        Build.VERSION.SDK_INT < 34 ||
+                            getSystemService(android.app.NotificationManager::class.java).canUseFullScreenIntent()
+                    )
                     "supportsAlarmTimeout" -> result.success(Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
                     "setAlarmVolumeControls" -> {
                         volumeControlStream = if (call.argument<Boolean>("active") == true) {

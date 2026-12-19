@@ -6,6 +6,7 @@ import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:timezone/data/latest_all.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 import 'local_store.dart';
+import 'advance.dart';
 
 class NotificationService {
   NotificationService._();
@@ -56,6 +57,13 @@ class NotificationService {
 
   Future<bool> requestPermission() async {
     await initialize();
+    if (kIsWeb) {
+      return await _plugin
+              .resolvePlatformSpecificImplementation<
+                  WebFlutterLocalNotificationsPlugin>()
+              ?.requestNotificationsPermission() ??
+          false;
+    }
     if (defaultTargetPlatform == TargetPlatform.android) {
       final result = await _plugin
           .resolvePlatformSpecificImplementation<
@@ -69,13 +77,6 @@ class NotificationService {
               IOSFlutterLocalNotificationsPlugin>()
           ?.requestPermissions(alert: true, badge: true, sound: true);
       return result ?? true;
-    }
-    if (kIsWeb) {
-      return await _plugin
-              .resolvePlatformSpecificImplementation<
-                  WebFlutterLocalNotificationsPlugin>()
-              ?.requestNotificationsPermission() ??
-          false;
     }
     return true;
   }
@@ -141,6 +142,22 @@ class NotificationService {
           androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
         );
       }
+    }
+    if (Advance.android) {
+      final rows = <Map<String, Object?>>[];
+      for (final e in store.planner.where((e) => _shouldRemind(store, e))) {
+        final start = plannerStart(e, store);
+        rows.add({
+          'key': 'p:${e.id}',
+          'alarm': false,
+          'start': start.toIso8601String(),
+          'mode': e.repeat,
+          'title': e.showContent ? e.title : 'Có lịch nhắc riêng tư',
+          'body': e.showContent ? e.details.trim() : '',
+          'leads': leadTimes(e, start),
+        });
+      }
+      if (await Advance.sync('p:', rows)) return;
     }
     for (final entry
         in store.planner.where((entry) => _shouldRemind(store, entry))) {
@@ -233,34 +250,38 @@ class NotificationService {
       }
     }
 
-    for (final entry
-        in store.planner.where((entry) => _shouldRemind(store, entry))) {
-      final isAnnual = entry.repeat == 'yearly';
-      final hour = entry.reminderHour ?? store.reminderHour;
-      final minute = entry.reminderMinute ?? store.reminderMinute;
-      final initial = DateTime(
-          entry.date!.year, entry.date!.month, entry.date!.day, hour, minute);
-      final offsets =
-          entry.kind == 'Kỷ niệm' && isAnnual ? [30, 7, 3, 1, 0] : [0];
-      for (final daysBefore in offsets) {
-        final target =
-            nextReminder(initial, now, entry.repeat, daysBefore: daysBefore);
-        if (target == null) continue;
-        final id = 100 +
-            ((entry.id.hashCode & 0x7fffffff) % 100000) * 100 +
-            daysBefore;
-        final body = entry.showContent
-            ? [
-                if (daysBefore > 0) 'Còn $daysBefore ngày.',
-                if (entry.details.trim().isNotEmpty) entry.details.trim(),
-              ].join(' ')
-            : 'Có lịch nhắc riêng tư';
+    for (final entry in store.planner.where((e) => _shouldRemind(store, e))) {
+      final key = 'p:${entry.id}';
+      final start = plannerStart(entry, store);
+      for (final lead in [...leadTimes(entry, start), 0]) {
+        final event = nextStage(start, now, entry.repeat, lead,
+            skip: Advance.skipped.value[key]);
+        if (event == null) continue;
+        final title = entry.showContent ? entry.title : 'Có lịch nhắc riêng tư';
+        final body = [
+          if (lead > 0) dueText(event.due),
+          if (entry.showContent) entry.details.trim()
+        ].join(' ');
         _scheduleWeb(
-            id,
-            entry.showContent ? entry.title : 'Cẩm nang chăm vợ yêu',
+            100 + ('$key/$lead'.hashCode & 0x3fffffff),
+            lead > 0 ? 'Sắp tới · $title' : title,
             body,
-            target,
-            () => _rescheduleWeb(store));
+            event.when,
+            () => _rescheduleWeb(store), onFire: () {
+          if (lead == 0) {
+            Advance.hide(key);
+            return;
+          }
+          Advance.show((
+            key: key,
+            due: event.due,
+            text: '$title · $body',
+            skip: () async {
+              await Advance.skip(key, event.due);
+              _rescheduleWeb(store);
+            }
+          ));
+        });
       }
     }
   }
@@ -275,8 +296,9 @@ class NotificationService {
     };
   }
 
-  void _scheduleWeb(int id, String title, String body, DateTime when,
-      VoidCallback reschedule) {
+  void _scheduleWeb(
+      int id, String title, String body, DateTime when, VoidCallback reschedule,
+      {VoidCallback? onFire}) {
     final delay = when.difference(DateTime.now());
     if (delay.isNegative || delay == Duration.zero) return;
     // Browser timers have a signed 32-bit millisecond limit.
@@ -285,6 +307,7 @@ class NotificationService {
       return;
     }
     _webTimers.add(Timer(delay, () async {
+      onFire?.call();
       try {
         await _plugin.show(
             id: id,
@@ -327,4 +350,16 @@ DateTime? nextReminder(DateTime initial, DateTime now, String repeat,
       }
   }
   return null;
+}
+
+({DateTime due, DateTime when})? nextStage(
+    DateTime start, DateTime now, String repeat, int minutes,
+    {int? skip}) {
+  final duration = Duration(minutes: minutes);
+  var due = nextReminder(start, now.add(duration), repeat);
+  if (due != null && due.millisecondsSinceEpoch == skip) {
+    due = nextReminder(start, due, repeat);
+  }
+  if (due == null) return null;
+  return (due: due, when: due.subtract(duration));
 }

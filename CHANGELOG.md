@@ -4,6 +4,17 @@
 
 ## [Unreleased]
 
+## [1.0.24]
+**Ngày 19/12/2026 · Bản dựng 26**
+
+- Báo thức dùng chữ đen trên nền sáng. Khi màn hình tắt và điện thoại còn bật nguồn, Android có thể bật sáng toàn màn hình. Vuốt lên hoặc nhấn **Tắt báo thức** để dừng lần đang reo. Lịch lặp vẫn được giữ.
+- Báo thức mặc định nhắc trước 1 giờ. Bạn có thể đổi khoảng nhắc, tắt nhắc sớm hoặc chọn **Bỏ qua lần tới** ngay trên thẻ báo thức.
+- Lịch hẹn, kỷ niệm, sức khỏe và việc chăm sóc có thêm mốc nhắc theo ngày giờ riêng và mốc nhắc sát giờ. Chọn **Tắt lần này** trên thông báo sớm để bỏ các mốc còn lại của lần đó.
+- Android lưu lịch chạy nền dưới dạng mã hóa và đặt lại lịch khi máy khởi động lại. Màn hình sửa báo thức cho biết trạng thái quyền toàn màn hình.
+- Web và iPhone hỗ trợ nhắc sớm, bỏ qua và vuốt lên để tắt khi ứng dụng đang mở.
+
+**Sau khi cập nhật** hãy mở ứng dụng một lần để làm mới lịch. Trên Android, vào **Lịch → Báo thức → Sửa → Toàn màn hình khi khóa máy** và chọn **Cho phép** nếu cần. Trên iPhone, tải lại trang web và giữ tab mở để nhận nhắc.
+
 ## [1.0.23]
 - Nghe thử chuông tối đa 7 giây. Chọn thời gian reo 30 giây, 1, 3, 5, 10 phút hoặc đến khi tắt cho từng báo thức.
 - Chọn reo lại sau 5, 10, 15 hoặc 30 phút. Trên Android, có thể tắt hoặc hẹn reo lại ngay trên thông báo. Màn hình khóa có nút Tắt báo thức lớn khi thiết bị cho phép hiển thị toàn màn hình.
@@ -81,7 +92,11 @@
 ## [1.0.8] trở về trước
 - Các bản xây dựng nền tảng: mã hóa AES-GCM danh sách dữ liệu, PIN PBKDF2 và khóa sinh trắc học, sao lưu/khôi phục, lịch chu kỳ tham khảo, danh sách điểm hẹn và sổ tay yêu thích, bản PWA cho iPhone.
 
-[Unreleased]: https://github.com/tamduong10112005-svg/cam-nang-cham-vo-yeu/compare/v1.0.20...HEAD
+[Unreleased]: https://github.com/tamduong10112005-svg/cam-nang-cham-vo-yeu/compare/v1.0.24%2B26...HEAD
+[1.0.24]: https://github.com/tamduong10112005-svg/cam-nang-cham-vo-yeu/releases/tag/v1.0.24%2B26
+[1.0.23]: https://github.com/tamduong10112005-svg/cam-nang-cham-vo-yeu/releases/tag/v1.0.23%2B25
+[1.0.22]: https://github.com/tamduong10112005-svg/cam-nang-cham-vo-yeu/releases/tag/v1.0.22%2B24
+[1.0.21]: https://github.com/tamduong10112005-svg/cam-nang-cham-vo-yeu/releases/tag/v1.0.21
 [1.0.20]: https://github.com/tamduong10112005-svg/cam-nang-cham-vo-yeu/releases/tag/v1.0.20
 [1.0.19]: https://github.com/tamduong10112005-svg/cam-nang-cham-vo-yeu/releases/tag/v1.0.19
 [1.0.18]: https://github.com/tamduong10112005-svg/cam-nang-cham-vo-yeu/releases/tag/v1.0.18

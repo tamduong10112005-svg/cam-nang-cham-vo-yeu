@@ -80,6 +80,9 @@ class PlannerEntry {
       this.notification = false,
       this.showContent = true,
       this.repeat = 'none',
+      this.earlyAt,
+      this.leadMinutes = 0,
+      this.legacyAnniversary = false,
       this.reminderHour,
       this.reminderMinute});
   final String id, kind, title, details;
@@ -91,6 +94,9 @@ class PlannerEntry {
   // none, daily, weekly, monthly, or yearly.
   final String repeat;
   final int? reminderHour, reminderMinute;
+  final DateTime? earlyAt;
+  final int leadMinutes;
+  final bool legacyAnniversary;
   PlannerEntry copyWith(
           {String? title,
           String? details,
@@ -113,6 +119,9 @@ class PlannerEntry {
           notification: notification ?? this.notification,
           showContent: showContent ?? this.showContent,
           repeat: repeat ?? this.repeat,
+          earlyAt: earlyAt,
+          leadMinutes: leadMinutes,
+          legacyAnniversary: legacyAnniversary,
           reminderHour: reminderHour ?? this.reminderHour,
           reminderMinute: reminderMinute ?? this.reminderMinute);
   Map<String, Object?> toJson() => {
@@ -126,6 +135,9 @@ class PlannerEntry {
         'notification': notification,
         'showContent': showContent,
         'repeat': repeat,
+        'earlyAt': earlyAt?.toIso8601String(),
+        'leadMinutes': leadMinutes,
+        'legacyAnniversary': legacyAnniversary,
         'reminderHour': reminderHour,
         'reminderMinute': reminderMinute
       };
@@ -139,6 +151,10 @@ class PlannerEntry {
       done: json['done'] as bool? ?? false,
       notification: json['notification'] as bool? ?? false,
       showContent: json['showContent'] as bool? ?? true,
+      earlyAt: DateTime.tryParse(json['earlyAt'] as String? ?? ''),
+      leadMinutes: (json['leadMinutes'] as int? ?? 0).clamp(0, 1440),
+      legacyAnniversary: json['legacyAnniversary'] as bool? ??
+          (json['kind'] == 'Kỷ niệm' && json['repeat'] == 'yearly'),
       repeat: json['repeat'] as String? ?? 'none',
       reminderHour: (json['reminderHour'] as num?)?.toInt(),
       reminderMinute: (json['reminderMinute'] as num?)?.toInt());
@@ -161,6 +177,7 @@ class AlarmEntry {
     this.soundKey = 'alarm_gentle',
     this.volume = 70,
     this.ringSeconds = 60,
+    this.leadMinutes = 60,
     this.delayMinutes = 10,
     this.mode = 'daily',
     this.oneShotDate,
@@ -177,7 +194,7 @@ class AlarmEntry {
   final int hour, minute;
   final bool enabled, vibrate;
   final String soundKey;
-  final int volume, ringSeconds, delayMinutes;
+  final int volume, ringSeconds, delayMinutes, leadMinutes;
 
   /// Ngày reo duy nhất dạng ISO khi [mode] là `once`.
   final String? oneShotDate;
@@ -200,6 +217,7 @@ class AlarmEntry {
     String? soundKey,
     int? volume,
     int? ringSeconds,
+    int? leadMinutes,
     int? delayMinutes,
     String? mode,
     String? oneShotDate,
@@ -218,6 +236,7 @@ class AlarmEntry {
         soundKey: soundKey ?? this.soundKey,
         volume: volume ?? this.volume,
         ringSeconds: ringSeconds ?? this.ringSeconds,
+        leadMinutes: leadMinutes ?? this.leadMinutes,
         delayMinutes: delayMinutes ?? this.delayMinutes,
         mode: mode ?? this.mode,
         oneShotDate: oneShotDate ?? this.oneShotDate,
@@ -237,6 +256,7 @@ class AlarmEntry {
         'soundKey': soundKey,
         'volume': volume,
         'ringSeconds': ringSeconds,
+        'leadMinutes': leadMinutes,
         'delayMinutes': delayMinutes,
         'mode': mode,
         'oneShotDate': oneShotDate,
@@ -257,6 +277,7 @@ class AlarmEntry {
       vibrate: json['vibrate'] as bool? ?? true,
       soundKey: json['soundKey'] as String? ?? 'alarm_gentle',
       volume: ((json['volume'] as num?)?.toInt() ?? 70).clamp(0, 100),
+      leadMinutes: (json['leadMinutes'] as int? ?? 60).clamp(0, 1440),
       ringSeconds: alarmDurations.firstWhere((v) => v == json['ringSeconds'],
           orElse: () => 60),
       delayMinutes: alarmDelays.firstWhere((v) => v == json['delayMinutes'],
@@ -1113,6 +1134,13 @@ class LocalStore extends ChangeNotifier {
 
   Future<void> saveNotificationGroup(String group, bool enabled) async {
     if (!_notificationGroups.contains(group)) return;
+    // Keep legacy group defaults independent when a different group is enabled.
+    for (final item in ['cycle', 'season']) {
+      final key = 'notifications.$item.v1';
+      if (!_prefs.containsKey(key)) {
+        await _prefs.setBool(key, notificationEnabled(item));
+      }
+    }
     await _prefs.setBool('notifications.$group.v1', enabled);
     await _prefs.setBool(
         _reminderKey,

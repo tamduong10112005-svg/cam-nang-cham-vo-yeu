@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:local_auth/local_auth.dart';
 import 'core/app_update_service.dart';
 import 'core/alarm_service.dart';
+import 'core/advance.dart';
 import 'core/local_store.dart';
 import 'core/security.dart';
 import 'core/stored_image.dart';
@@ -66,37 +67,37 @@ class LoveCareApp extends StatelessWidget {
               ],
               child!,
               if (kIsWeb)
-                ValueListenableBuilder<AlarmEntry?>(
-                  valueListenable: AlarmService.instance.ringing,
-                  builder: (context, alarm, _) => alarm == null
-                      ? const SizedBox.shrink()
-                      : Material(
-                          child: SafeArea(
-                              child: Center(
-                                  child: SingleChildScrollView(
-                                      padding: const EdgeInsets.all(24),
-                                      child: Column(children: [
-                                        const Icon(Icons.alarm, size: 64),
-                                        const Text('Báo thức',
-                                            style: TextStyle(fontSize: 28)),
-                                        const SizedBox(height: 40),
-                                        FilledButton(
-                                            onPressed: AlarmService
-                                                .instance.stopPreview,
-                                            style: FilledButton.styleFrom(
-                                                minimumSize:
-                                                    const Size(260, 76)),
-                                            child: const Text('Tắt báo thức',
-                                                style:
-                                                    TextStyle(fontSize: 22))),
-                                        const SizedBox(height: 16),
-                                        OutlinedButton(
-                                            onPressed:
-                                                AlarmService.instance.delayRing,
-                                            child: Text(
-                                                'Reo lại sau ${alarm.delayMinutes} phút')),
-                                      ]))))),
-                ),
+                ValueListenableBuilder<List<Upcoming>>(
+                    valueListenable: Advance.upcoming,
+                    builder: (context, items, _) {
+                      if (items.isEmpty) return const SizedBox.shrink();
+                      final item = items.first;
+                      return SafeArea(
+                          child: Align(
+                              alignment: Alignment.topCenter,
+                              child: Material(
+                                  elevation: 8,
+                                  child: ListTile(
+                                      title: Text(item.text,
+                                          maxLines: 3,
+                                          overflow: TextOverflow.ellipsis),
+                                      trailing: Wrap(children: [
+                                        TextButton(
+                                            onPressed: item.skip,
+                                            child: const Text('Tắt lần này')),
+                                        IconButton(
+                                            onPressed: () =>
+                                                Advance.hide(item.key),
+                                            icon: const Icon(Icons.close),
+                                            tooltip: 'Ẩn thông báo')
+                                      ])))));
+                    }),
+              ValueListenableBuilder<AlarmEntry?>(
+                valueListenable: AlarmService.instance.ringing,
+                builder: (context, alarm, _) => alarm == null
+                    ? const SizedBox.shrink()
+                    : _RingingOverlay(alarm: alarm),
+              ),
             ]);
           },
           home: LockGate(store: store),
@@ -329,6 +330,9 @@ class _LockGateState extends State<LockGate> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && Advance.android) {
+      unawaited(Advance.refresh());
+    }
     if (state == AppLifecycleState.paused && widget.store.hasPin && mounted) {
       setState(() {
         _locked = true;
@@ -414,4 +418,75 @@ class _LockGateState extends State<LockGate> with WidgetsBindingObserver {
               ])),
         ))));
   }
+}
+
+class _RingingOverlay extends StatefulWidget {
+  const _RingingOverlay({required this.alarm});
+  final AlarmEntry alarm;
+
+  @override
+  State<_RingingOverlay> createState() => _RingingOverlayState();
+}
+
+class _RingingOverlayState extends State<_RingingOverlay> {
+  Offset? _start;
+  final _scroll = ScrollController();
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Listener(
+      behavior: HitTestBehavior.opaque,
+      onPointerDown: (event) {
+        _start = _scroll.hasClients && _scroll.position.extentAfter > 0
+            ? null
+            : event.position;
+      },
+      onPointerCancel: (_) => _start = null,
+      onPointerUp: (event) {
+        final start = _start;
+        _start = null;
+        if (start == null) return;
+        final delta = start - event.position;
+        if (delta.dy >= 80 && delta.dy > delta.dx.abs() * 1.4) {
+          unawaited(AlarmService.instance.stopPreview());
+        }
+      },
+      child: Material(
+          color: const Color(0xFFFFF8FA),
+          child: SafeArea(
+              child: Center(
+                  child: SingleChildScrollView(
+                      controller: _scroll,
+                      padding: const EdgeInsets.all(24),
+                      child: Column(children: [
+                        const Icon(Icons.alarm, size: 64, color: Colors.black),
+                        const Text('Báo thức',
+                            style:
+                                TextStyle(fontSize: 28, color: Colors.black)),
+                        const SizedBox(height: 32),
+                        const Text('↑  Vuốt lên để tắt báo thức',
+                            style:
+                                TextStyle(fontSize: 18, color: Colors.black)),
+                        const SizedBox(height: 20),
+                        FilledButton(
+                            onPressed: AlarmService.instance.stopPreview,
+                            style: FilledButton.styleFrom(
+                                minimumSize: const Size(260, 76),
+                                foregroundColor: Colors.black,
+                                backgroundColor: const Color(0xFFFFB6CC)),
+                            child: const Text('Tắt báo thức',
+                                style: TextStyle(fontSize: 22))),
+                        const SizedBox(height: 16),
+                        OutlinedButton(
+                            onPressed: AlarmService.instance.delayRing,
+                            style: OutlinedButton.styleFrom(
+                                foregroundColor: Colors.black),
+                            child: Text(
+                                'Reo lại sau ${widget.alarm.delayMinutes} phút')),
+                      ]))))));
 }

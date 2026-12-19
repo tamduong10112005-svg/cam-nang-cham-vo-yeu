@@ -7,6 +7,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/timezone.dart' as tz;
 
 import 'local_store.dart';
+import 'advance.dart';
 import 'notification_service.dart';
 
 const _alarmIdRange = 10000000;
@@ -218,6 +219,55 @@ class AlarmService {
     }
 
     final canExact = await _canScheduleExact(plugin);
+    if (usesAndroidAlarmVolume) {
+      final rows = <Map<String, Object?>>[
+        for (final item in store.alarms)
+          if (!item.enabled &&
+              item.mode == 'once' &&
+              nextOccurrence(item, now) == null)
+            {'key': 'a:${item.id}', 'retain': true},
+      ];
+      for (final alarm in store.alarms.where((a) => a.enabled)) {
+        final due = nextOccurrence(alarm, now);
+        if (due == null) continue;
+        final sound = await _resolveSoundKey(alarm.soundKey);
+        await _createAlarmChannel(plugin, sound, alarm.vibrate);
+        final first = alarm.mode == 'once'
+            ? due
+            : DateTime(2000, 1, 1, alarm.hour, alarm.minute);
+        rows.add({
+          'key': 'a:${alarm.id}',
+          'alarm': true,
+          'title': 'Báo thức',
+          'body': alarm.label.trim().isEmpty
+              ? 'Đã đến giờ báo thức'
+              : alarm.label.trim(),
+          'start': first.toIso8601String(),
+          'mode': alarm.mode,
+          'weekdays': alarm.weekdays,
+          'day': alarm.monthDay ?? alarm.dayOfMonth ?? 1,
+          'month': alarm.month ?? 1,
+          'leads': [if (alarm.leadMinutes > 0) alarm.leadMinutes],
+          'channel': _alarmChannelId(sound, alarm.vibrate),
+          'sound': _isCustomSound(sound)
+              ? 'content://vn.camnangchamvoyeu.fileprovider/alarm_sounds/$sound'
+              : 'android.resource://vn.camnangchamvoyeu/raw/$sound',
+          'seconds': alarm.ringSeconds,
+          'delay': alarm.delayMinutes,
+          'vibrate': alarm.vibrate,
+        });
+      }
+      if (await Advance.sync('a:', rows)) {
+        for (final request in pending) {
+          if (request.id >= NotificationService.alarmIdBase &&
+              request.id < _snoozeIdBase &&
+              !overdueIds.contains(request.id)) {
+            await plugin.cancel(id: request.id);
+          }
+        }
+        return canExact;
+      }
+    }
     final canLoop = await _supportsAlarmTimeout();
     var exact = canExact;
     final schedules = <({
@@ -333,6 +383,17 @@ class AlarmService {
 
   Future<void> openAndroidNotificationSettings() =>
       _volumeChannel.invokeMethod<void>('openNotificationSettings');
+
+  Future<bool?> canUseFullScreen() async {
+    if (!usesAndroidAlarmVolume) return null;
+    try {
+      return await _volumeChannel.invokeMethod<bool>('canUseFullScreen');
+    } on PlatformException {
+      return null;
+    } on MissingPluginException {
+      return null;
+    }
+  }
 
   Future<bool> allowFullScreen() async {
     try {
@@ -592,7 +653,8 @@ class AlarmService {
     }
     _webTimers.clear();
     for (final alarm in store.alarms.where((item) => item.enabled)) {
-      final next = nextOccurrence(alarm, DateTime.now());
+      final key = 'a:${alarm.id}';
+      final next = Advance.nextAlarm(alarm, DateTime.now());
       if (next == null) continue;
       final delay = next.difference(DateTime.now());
       if (delay.isNegative || delay == Duration.zero) continue;
@@ -601,7 +663,32 @@ class AlarmService {
             .add(Timer(const Duration(days: 24), () => _rescheduleWeb(store)));
         continue;
       }
+      final advance = delay - Duration(minutes: alarm.leadMinutes);
+      if (alarm.leadMinutes > 0 && advance > Duration.zero) {
+        _webTimers.add(Timer(advance, () async {
+          final text = 'Báo thức · ${dueText(next)} ${alarm.label}';
+          Advance.show((
+            key: key,
+            due: next,
+            text: text,
+            skip: () async {
+              await Advance.skip(key, next);
+              _rescheduleWeb(store);
+            }
+          ));
+          try {
+            await NotificationService.instance.plugin.show(
+                id: alarmNotificationId(alarm, 1),
+                title: 'Sắp đến giờ',
+                body: text,
+                notificationDetails:
+                    const NotificationDetails(web: WebNotificationDetails()));
+          } catch (_) {/* The in-app banner remains available. */}
+        }));
+      }
       _webTimers.add(Timer(delay, () async {
+        Advance.hide(key);
+        if (Advance.omitted(key, next)) return;
         try {
           await NotificationService.instance.plugin.show(
             id: alarmNotificationId(alarm, 0),

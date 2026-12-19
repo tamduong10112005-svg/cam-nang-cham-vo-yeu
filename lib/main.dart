@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'app.dart';
+import 'core/advance.dart';
 import 'core/alarm_service.dart';
 import 'core/local_store.dart';
 import 'core/notification_service.dart';
@@ -16,6 +17,7 @@ Future<void> main() async {
 
 Future<void> _refreshNotifications(LocalStore store) async {
   try {
+    await Advance.refresh();
     await NotificationService.instance.initialize(
       onBackgroundResponse: alarmActionBackground,
     );

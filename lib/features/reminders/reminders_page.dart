@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../core/local_store.dart';
+import '../../core/advance.dart';
+import 'lead_picker.dart';
 import '../../core/notification_service.dart';
 import '../../shared/widgets.dart';
 
@@ -78,7 +80,7 @@ class _RemindersPageState extends State<RemindersPage> {
                       const Padding(
                           padding: EdgeInsets.only(top: 12),
                           child: Text(
-                              'Kỷ niệm được nhắc trước 7, 3, 1 ngày và đúng ngày. Thông báo chỉ ghi nội dung chung để giữ riêng tư.',
+                              'Chọn ngày nhắc sớm, khoảng nhắc trước giờ và nội dung màn hình khóa khi chỉnh sửa lịch.',
                               style: TextStyle(
                                   fontSize: 12,
                                   height: 1.45,
@@ -272,9 +274,36 @@ Future<void> openPlannerEditor(BuildContext context, LocalStore store,
   var showContent = entry?.showContent ?? kind != 'Lịch hẹn';
   var repeat = entry?.repeat ?? (kind == 'Kỷ niệm' ? 'yearly' : 'none');
   var done = entry?.done ?? false;
+  var leadMinutes = entry?.leadMinutes ?? 30;
+  var legacy = entry?.legacyAnniversary ?? false;
+  DateTime? early = entry?.earlyAt;
+  String? error;
+  final group = switch (kind) {
+    'Kỷ niệm' => 'anniversary',
+    'Sức khỏe' => 'health',
+    'Việc chăm sóc' => 'task',
+    _ => null
+  };
+  var enableGroup = false;
   var reminderTime = TimeOfDay(
       hour: entry?.reminderHour ?? store.reminderHour,
       minute: entry?.reminderMinute ?? store.reminderMinute);
+  DateTime? event() {
+    final d = date;
+    return d == null
+        ? null
+        : DateTime(
+            d.year, d.month, d.day, reminderTime.hour, reminderTime.minute);
+  }
+
+  DateTime? next() {
+    final start = event();
+    return start == null ? null : nextReminder(start, DateTime.now(), repeat);
+  }
+
+  if (early != null && event() != null && next() != null) {
+    early = next()!.subtract(event()!.difference(early));
+  }
   final saved = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
@@ -384,6 +413,105 @@ Future<void> openPlannerEditor(BuildContext context, LocalStore store,
                                 setSheet(() => reminderTime = picked);
                               }
                             }),
+                      if (notification) ...[
+                        if (group != null && !store.notificationEnabled(group))
+                          SwitchListTile(
+                              contentPadding: EdgeInsets.zero,
+                              title: Text('Bật thông báo nhóm $kind'),
+                              subtitle: const Text(
+                                  'Nhóm đang tắt trong Hồ sơ. Bật để nhận nhắc cho các lịch đã chọn trong nhóm.'),
+                              value: enableGroup,
+                              onChanged: (v) =>
+                                  setSheet(() => enableGroup = v)),
+                        if (legacy && repeat == 'yearly')
+                          SwitchListTile(
+                              contentPadding: EdgeInsets.zero,
+                              title: const Text(
+                                  'Giữ nhắc trước 30, 7, 3 và 1 ngày'),
+                              value: legacy,
+                              onChanged: (v) => setSheet(() => legacy = v)),
+                        ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            leading: const Icon(Icons.event_available_outlined),
+                            title: const Text('Nhắc sớm vào ngày giờ riêng'),
+                            subtitle: Text(early == null
+                                ? 'Chọn ngày và giờ (không bắt buộc)'
+                                : dueText(early!)),
+                            trailing: early == null
+                                ? const Icon(Icons.add)
+                                : IconButton(
+                                    icon: const Icon(Icons.clear),
+                                    tooltip: 'Bỏ nhắc sớm',
+                                    onPressed: () => setSheet(() {
+                                          early = null;
+                                          error = null;
+                                        })),
+                            onTap: () async {
+                              final due = next();
+                              final now = DateTime.now();
+                              if (due == null) {
+                                setSheet(() => error =
+                                    'Hãy chọn ngày và giờ sự kiện trong tương lai.');
+                                return;
+                              }
+                              final suggested = early ??
+                                  due.subtract(const Duration(days: 2));
+                              final picked = await showDatePicker(
+                                  context: context,
+                                  initialDate: suggested.isBefore(now)
+                                      ? now
+                                      : suggested.isAfter(due)
+                                          ? due
+                                          : suggested,
+                                  firstDate:
+                                      DateTime(now.year, now.month, now.day),
+                                  lastDate: due);
+                              if (picked == null || !context.mounted) return;
+                              final time = await showTimePicker(
+                                  context: context,
+                                  initialTime:
+                                      TimeOfDay.fromDateTime(suggested));
+                              if (time == null || !context.mounted) return;
+                              final chosen = DateTime(picked.year, picked.month,
+                                  picked.day, time.hour, time.minute);
+                              setSheet(() {
+                                if (!chosen.isAfter(DateTime.now()) ||
+                                    !chosen.isBefore(due)) {
+                                  error =
+                                      'Giờ nhắc sớm phải sau hiện tại và trước giờ sự kiện.';
+                                } else {
+                                  early = chosen;
+                                  error = null;
+                                }
+                              });
+                            }),
+                        LeadPicker(
+                            minutes: leadMinutes,
+                            onChanged: (v) => setSheet(() => leadMinutes = v)),
+                        if (next() != null)
+                          Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 10),
+                              child: Text([
+                                if (early != null)
+                                  'Nhắc sớm · ${dueText(early!)}',
+                                if (leadMinutes > 0 &&
+                                    next()!
+                                        .subtract(
+                                            Duration(minutes: leadMinutes))
+                                        .isAfter(DateTime.now()) &&
+                                    early !=
+                                        next()!.subtract(
+                                            Duration(minutes: leadMinutes)))
+                                  'Nhắc trước · ${dueText(next()!.subtract(Duration(minutes: leadMinutes)))}',
+                                'Đến giờ · ${dueText(next()!)}',
+                                if (repeat != 'none' && early != null)
+                                  'Các lần sau giữ cùng khoảng nhắc sớm.',
+                              ].join('\n'))),
+                        if (error != null)
+                          Text(error!,
+                              style: TextStyle(
+                                  color: Theme.of(context).colorScheme.error)),
+                      ],
                       if (kind == 'Việc chăm sóc')
                         CheckboxListTile(
                             contentPadding: EdgeInsets.zero,
@@ -395,7 +523,24 @@ Future<void> openPlannerEditor(BuildContext context, LocalStore store,
                       SizedBox(
                           width: double.infinity,
                           child: FilledButton(
-                              onPressed: () => Navigator.pop(context, true),
+                              onPressed: () {
+                                if (notification &&
+                                    early != null &&
+                                    (next() == null ||
+                                        !early!.isBefore(next()!))) {
+                                  setSheet(() => error =
+                                      'Chọn lại mốc nhắc sớm trước giờ sự kiện.');
+                                  return;
+                                }
+                                if (notification &&
+                                    date == null &&
+                                    kind != 'Việc chăm sóc') {
+                                  setSheet(() =>
+                                      error = 'Hãy chọn ngày để bật nhắc.');
+                                  return;
+                                }
+                                Navigator.pop(context, true);
+                              },
                               child: const Text('Lưu'))),
                     ])),
               )));
@@ -410,9 +555,17 @@ Future<void> openPlannerEditor(BuildContext context, LocalStore store,
         done: done,
         notification: notification,
         showContent: showContent,
+        leadMinutes: leadMinutes,
+        legacyAnniversary: legacy && repeat == 'yearly',
+        earlyAt: early == null || next() == null
+            ? null
+            : event()!.subtract(next()!.difference(early!)),
         repeat: repeat,
         reminderHour: reminderTime.hour,
         reminderMinute: reminderTime.minute);
+    if (notification && enableGroup && group != null) {
+      await store.saveNotificationGroup(group, true);
+    }
     await store.savePlanner(item);
     if (notification &&
         !await NotificationService.instance.requestPermission() &&

@@ -6,9 +6,10 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/alarm_service.dart';
+import '../../core/advance.dart';
+import 'lead_picker.dart';
 import '../../core/local_store.dart';
 import '../../core/notification_service.dart';
-import '../../shared/widgets.dart';
 
 const _rose = Color(0xFFB85F7D);
 const _weekdayLabels = [
@@ -194,71 +195,102 @@ class AlarmCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final next = nextOccurrence(alarm, DateTime.now());
+    return ValueListenableBuilder<Map<String, int>>(
+        valueListenable: Advance.skipped,
+        builder: (context, _, child) => _card(context));
+  }
+
+  Widget _card(BuildContext context) {
+    final first = nextOccurrence(alarm, DateTime.now());
+    final next = Advance.nextAlarm(alarm, DateTime.now());
     final label = alarm.label.trim();
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
-      child: Opacity(
-        opacity: alarm.enabled ? 1 : .55,
-        child: SoftCard(
+      child: Card(
+        color:
+            alarm.enabled ? const Color(0xFFFFF8FA) : const Color(0xFFF0ECEE),
+        surfaceTintColor: Colors.transparent,
+        child: Padding(
+            padding: const EdgeInsets.all(18),
             child:
                 Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            Expanded(
-                child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                  Text(alarmTimeText(alarm),
-                      style: const TextStyle(
-                          fontSize: 34,
-                          fontWeight: FontWeight.w800,
-                          height: 1.05,
-                          color: _rose)),
-                  if (label.isNotEmpty)
-                    Padding(
-                        padding: const EdgeInsets.only(top: 2),
-                        child: Text(label,
-                            style:
-                                const TextStyle(fontWeight: FontWeight.w700))),
-                  Text(
-                      alarm.enabled
-                          ? alarmRepeatText(alarm)
-                          : 'Đã tắt · ${alarmRepeatText(alarm)}',
-                      style: TextStyle(
-                          fontSize: 12, color: Colors.brown.shade400)),
-                  if (alarm.enabled)
-                    Padding(
-                        padding: const EdgeInsets.only(top: 2),
-                        child: Text(alarmNextText(next),
-                            style: TextStyle(
-                                fontSize: 12, color: Colors.brown.shade400))),
-                ])),
-            Switch(value: alarm.enabled, onChanged: (v) => _toggle(context, v)),
-          ]),
-          Row(children: [
-            Icon(Icons.volume_up_outlined,
-                size: 16, color: Colors.brown.shade400),
-            const SizedBox(width: 4),
-            Text(
-                AlarmService.usesAndroidAlarmVolume
-                    ? 'Âm lượng máy'
-                    : '${alarm.volume}%',
-                style: TextStyle(fontSize: 12, color: Colors.brown.shade400)),
-            if (alarm.vibrate) ...[
-              const SizedBox(width: 12),
-              Icon(Icons.vibration, size: 16, color: Colors.brown.shade400),
-            ],
-            const Spacer(),
-            IconButton(
-                tooltip: 'Sửa',
-                icon: const Icon(Icons.edit_outlined),
-                onPressed: () => openAlarmEditor(context, store, alarm: alarm)),
-            IconButton(
-                tooltip: 'Xóa',
-                icon: const Icon(Icons.delete_outline),
-                onPressed: () => _delete(context)),
-          ]),
-        ])),
+              Row(children: [
+                Expanded(
+                    child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                      Text(alarmTimeText(alarm),
+                          style: const TextStyle(
+                              fontSize: 34,
+                              fontWeight: FontWeight.w800,
+                              height: 1.05,
+                              color: Colors.black)),
+                      if (label.isNotEmpty)
+                        Padding(
+                            padding: const EdgeInsets.only(top: 2),
+                            child: Text(label,
+                                style: const TextStyle(
+                                    color: Colors.black,
+                                    fontWeight: FontWeight.w700))),
+                      Text(
+                          alarm.enabled
+                              ? alarmRepeatText(alarm)
+                              : 'Đã tắt · ${alarmRepeatText(alarm)}',
+                          style: const TextStyle(
+                              fontSize: 12, color: Colors.black)),
+                      if (alarm.enabled)
+                        Padding(
+                            padding: const EdgeInsets.only(top: 2),
+                            child: Text(alarmNextText(next),
+                                style: const TextStyle(
+                                    fontSize: 12, color: Colors.black))),
+                    ])),
+                Switch(
+                    value: alarm.enabled,
+                    onChanged: (v) => _toggle(context, v)),
+              ]),
+              if (alarm.enabled && first != null)
+                if (Advance.omitted('a:${alarm.id}', first))
+                  Text('Đã bỏ qua ${dueText(first)}',
+                      style: const TextStyle(color: Colors.black))
+                else
+                  TextButton.icon(
+                      style:
+                          TextButton.styleFrom(foregroundColor: Colors.black),
+                      icon: const Icon(Icons.alarm_off_outlined),
+                      label: const Text('Bỏ qua lần tới'),
+                      onPressed: () async {
+                        if (!first.isAfter(DateTime.now())) return;
+                        await Advance.skip('a:${alarm.id}', first);
+                        if (kIsWeb) {
+                          await AlarmService.instance.rescheduleAlarms(store);
+                        }
+                      }),
+              Row(children: [
+                const Icon(Icons.volume_up_outlined,
+                    size: 16, color: Colors.black),
+                const SizedBox(width: 4),
+                Text(
+                    AlarmService.usesAndroidAlarmVolume
+                        ? 'Âm lượng máy'
+                        : '${alarm.volume}%',
+                    style: const TextStyle(fontSize: 12, color: Colors.black)),
+                if (alarm.vibrate) ...[
+                  const SizedBox(width: 12),
+                  const Icon(Icons.vibration, size: 16, color: Colors.black),
+                ],
+                const Spacer(),
+                IconButton(
+                    tooltip: 'Sửa',
+                    icon: const Icon(Icons.edit_outlined, color: Colors.black),
+                    onPressed: () =>
+                        openAlarmEditor(context, store, alarm: alarm)),
+                IconButton(
+                    tooltip: 'Xóa',
+                    icon: const Icon(Icons.delete_outline, color: Colors.black),
+                    onPressed: () => _delete(context)),
+              ]),
+            ])),
       ),
     );
   }
@@ -286,7 +318,7 @@ class _AlarmEditorSheetState extends State<AlarmEditorSheet>
   late int _dayOfMonth;
   late bool _vibrate;
   late String _soundKey;
-  late int _volume, _ringSeconds, _delayMinutes;
+  late int _volume, _ringSeconds, _delayMinutes, _leadMinutes;
   String? _error;
   bool _saving = false;
   bool _testing = false;
@@ -294,6 +326,7 @@ class _AlarmEditorSheetState extends State<AlarmEditorSheet>
   bool _changingVolume = false;
   bool _readingVolume = false;
   bool _foreground = true;
+  bool? _fullScreen;
   Timer? _volumeRefresh;
   List<AlarmSound> _customSounds = [];
   String? _playingKey;
@@ -316,6 +349,7 @@ class _AlarmEditorSheetState extends State<AlarmEditorSheet>
             now.year, now.month, now.day + (defaultTime.isAfter(now) ? 0 : 1));
     _month = alarm?.month ?? now.month;
     _dayOfMonth = alarm?.dayOfMonth ?? now.day;
+    _leadMinutes = alarm?.leadMinutes ?? 60;
     _ringSeconds = alarm?.ringSeconds ?? 60;
     _delayMinutes = alarm?.delayMinutes ?? 10;
     _vibrate = alarm?.vibrate ?? true;
@@ -327,6 +361,7 @@ class _AlarmEditorSheetState extends State<AlarmEditorSheet>
       unawaited(AlarmService.instance.useAlarmVolumeButtons(true));
       unawaited(_refreshVolume());
       unawaited(_initializeCustomSounds());
+      unawaited(_checkFullScreen());
       _volumeRefresh = Timer.periodic(const Duration(milliseconds: 600),
           (_) => unawaited(_refreshVolume()));
     }
@@ -348,7 +383,15 @@ class _AlarmEditorSheetState extends State<AlarmEditorSheet>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _foreground = state == AppLifecycleState.resumed;
-    if (_foreground) unawaited(_refreshVolume());
+    if (_foreground) {
+      unawaited(_refreshVolume());
+      unawaited(_checkFullScreen());
+    }
+  }
+
+  Future<void> _checkFullScreen() async {
+    final allowed = await AlarmService.instance.canUseFullScreen();
+    if (mounted) setState(() => _fullScreen = allowed);
   }
 
   Future<void> _refreshVolume() async {
@@ -504,6 +547,7 @@ class _AlarmEditorSheetState extends State<AlarmEditorSheet>
       minute: _time.minute,
       enabled: widget.alarm?.enabled ?? true,
       vibrate: _vibrate,
+      leadMinutes: _leadMinutes,
       ringSeconds: _ringSeconds,
       delayMinutes: _delayMinutes,
       soundKey: _soundKey,
@@ -690,6 +734,10 @@ class _AlarmEditorSheetState extends State<AlarmEditorSheet>
                         labelText: 'Nhãn',
                         hintText: 'Ví dụ: Dậy pha cà phê cho nàng')),
                 const SizedBox(height: 12),
+                LeadPicker(
+                    minutes: _leadMinutes,
+                    onChanged: (v) => setState(() => _leadMinutes = v)),
+                const SizedBox(height: 12),
                 DropdownButtonFormField<int>(
                     initialValue: _ringSeconds,
                     decoration:
@@ -718,18 +766,22 @@ class _AlarmEditorSheetState extends State<AlarmEditorSheet>
                     onChanged: (value) =>
                         setState(() => _delayMinutes = value!)),
                 if (AlarmService.usesAndroidAlarmVolume)
-                  TextButton.icon(
-                      icon: const Icon(Icons.fullscreen),
-                      label: const Text('Cho phép toàn màn hình khi khóa máy'),
-                      onPressed: () async {
-                        final ok =
-                            await AlarmService.instance.allowFullScreen();
-                        if (mounted) {
-                          setState(() => _error = ok
-                              ? null
-                              : 'Máy chưa cho phép toàn màn hình. Bạn vẫn có thể tắt chuông trên thông báo.');
-                        }
-                      }),
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.fullscreen),
+                    title: const Text('Toàn màn hình khi khóa máy'),
+                    subtitle: Text(_fullScreen == true
+                        ? 'Đã cho phép · Vuốt lên để tắt khi chuông reo'
+                        : 'Cho phép để báo thức hiện khi màn hình tắt.'),
+                    trailing: _fullScreen == true
+                        ? const Icon(Icons.check_circle)
+                        : TextButton(
+                            onPressed: () async {
+                              await AlarmService.instance.allowFullScreen();
+                              await _checkFullScreen();
+                            },
+                            child: const Text('Cho phép')),
+                  ),
                 SwitchListTile(
                     contentPadding: EdgeInsets.zero,
                     title: const Text('Rung khi reo'),
